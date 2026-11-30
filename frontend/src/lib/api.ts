@@ -47,6 +47,8 @@ export interface Generation {
   id: string
   prompt_id: string | null
   upload_id: string
+  /** Clean original this version belongs to (== upload_id unless upload_id is a marked-up copy). */
+  source_id: string
   prompt: string
   negative_prompt: string
   model: string
@@ -58,7 +60,17 @@ export interface Generation {
   started_at: string | null
   completed_at: string | null
   upload: Upload
+  source: Upload
   images: ImageAsset[]
+}
+
+export interface VersionGroup {
+  source_id: string
+  source: Upload
+  version_count: number
+  succeeded_count: number
+  latest: Generation
+  last_activity: string
 }
 
 export interface Page<T> {
@@ -90,6 +102,7 @@ export interface ComfyStatus {
 
 export interface GenerationCreate {
   upload_id: string
+  source_upload_id?: string | null
   prompt: string
   negative_prompt: string
   seed: number | null
@@ -179,12 +192,17 @@ export const api = {
   deleteUpload: (id: string) => request<void>(`/uploads/${id}`, { method: 'DELETE' }),
 
   createGeneration: (body: GenerationCreate) => request<Generation>('/generations', json('POST', body)),
-  listGenerations: (params: { limit?: number; offset?: number; q?: string; status?: TaskStatus } = {}) => {
+  listGenerations: (params: { limit?: number; offset?: number; q?: string; status?: TaskStatus; source_id?: string } = {}) => {
     const qs = new URLSearchParams()
     Object.entries(params).forEach(([k, v]) => v !== undefined && v !== '' && qs.set(k, String(v)))
     return request<Page<Generation>>(`/generations?${qs}`)
   },
   queueStatus: () => request<QueueStatus>('/generations/queue'),
+  listGroups: (params: { limit?: number; offset?: number; q?: string; status?: TaskStatus } = {}) => {
+    const qs = new URLSearchParams()
+    Object.entries(params).forEach(([k, v]) => v !== undefined && v !== '' && qs.set(k, String(v)))
+    return request<Page<VersionGroup>>(`/generations/groups?${qs}`)
+  },
   getGeneration: (id: string) => request<Generation>(`/generations/${id}`),
   deleteGeneration: (id: string) => request<void>(`/generations/${id}`, { method: 'DELETE' }),
   getSettings: () => request<Settings>('/settings'),

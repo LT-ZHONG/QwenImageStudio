@@ -28,6 +28,7 @@ export default function CreatePage() {
   const busy = !!task && !isTerminal(task.status)
   const draft: GenerationCreate = {
     upload_id: app.uploadId ?? '',
+    source_upload_id: app.originalUploadId,
     prompt: app.prompt,
     negative_prompt: app.negativePrompt,
     seed: app.seedMode === 'fixed' ? app.seed : null,
@@ -86,6 +87,7 @@ export default function CreatePage() {
           loading={isLoading && !!app.activeTaskId}
           onCancel={() => cancel.mutate()}
           onRetry={() => retry.mutate()}
+          onSelectVersion={setActiveTaskId}
         />
       </section>
     </div>

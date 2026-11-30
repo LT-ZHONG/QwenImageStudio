@@ -4,14 +4,15 @@ import io
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from PIL import Image, UnidentifiedImageError
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session
-from app.models import GenerationTask, UploadAsset
+from app.models import UploadAsset
 from app.schemas import UploadOut
 from app.services.comfyui_client import ComfyUIError
 from app.services.serializers import upload_out
+from app.services.upload_refs import upload_in_use
 from app.services.storage import EXT_MIME, FORMAT_EXT
 
 router = APIRouter(prefix="/uploads", tags=["uploads"])
@@ -90,8 +91,7 @@ async def upload_thumbnail(upload_id: str, request: Request, s: AsyncSession = D
 @router.delete("/{upload_id}", status_code=204)
 async def delete_upload(upload_id: str, request: Request, s: AsyncSession = Depends(get_session)) -> None:
     u = await _get(s, upload_id)
-    used = await s.scalar(select(func.count()).select_from(GenerationTask).where(GenerationTask.upload_id == u.id))
-    if used:
+    if await upload_in_use(s, u.id):
         raise HTTPException(409, "该图片已被生成任务引用，无法删除")
     storage = request.app.state.storage
     storage.delete(u.storage_key, storage.input_thumbnail_key(u.storage_key))

@@ -186,3 +186,98 @@ async def test_queue_status_counts(ctx):
         await c.post("/generations", json={"upload_id": up["id"], "prompt": "x"})
     await asyncio.sleep(0.3)
     assert (await c.get("/generations/queue")).json() == {"waiting": 2, "running": 1, "limit": 5}
+
+
+# ---------------------------------------------------------------- version history
+async def _gen(c, up, prompt, source=None, **extra):
+    body = {"upload_id": up["id"], "prompt": prompt, **extra}
+    if source:
+        body["source_upload_id"] = source["id"]
+    r = await c.post("/generations", json=body)
+    assert r.status_code == 202, r.text
+    return await finish(c, r.json()["id"])
+
+
+async def test_versions_group_by_original(ctx):
+    c, _ = ctx
+    orig = await upload(c)
+    # same input reused -> same group; two marked copies of the same original -> same group
+    a = await _gen(c, orig, "v1")
+    b = await _gen(c, orig, "v2")
+    m1, m2 = await upload(c), await upload(c)
+    d = await _gen(c, m1, "v3", source=orig)
+    e = await _gen(c, m2, "v4", source=orig)
+    other = await upload(c)
+    f = await _gen(c, other, "unrelated")
+
+    assert a["source_id"] == b["source_id"] == d["source_id"] == e["source_id"] == orig["id"]
+    assert d["upload_id"] == m1["id"] and d["source"]["id"] == orig["id"]
+    assert f["source_id"] == other["id"]  # a different upload is a different group
+
+    page = (await c.get("/generations", params={"source_id": orig["id"]})).json()
+    assert page["total"] == 4 and {t["prompt"] for t in page["items"]} == {"v1", "v2", "v3", "v4"}
+
+    groups = (await c.get("/generations/groups")).json()
+    assert groups["total"] == 2
+    g = next(x for x in groups["items"] if x["source_id"] == orig["id"])
+    assert g["version_count"] == 4 and g["succeeded_count"] == 4 and g["latest"]["prompt"] == "v4"
+    assert groups["items"][0]["source_id"] == other["id"]  # most recently active group first
+
+    # a search matches a group if any version matches, but the group still reports all versions
+    hit = (await c.get("/generations/groups", params={"q": "v2"})).json()
+    assert hit["total"] == 1 and hit["items"][0]["version_count"] == 4
+
+
+async def test_unknown_source_upload_is_rejected(ctx):
+    c, _ = ctx
+    up = await upload(c)
+    r = await c.post("/generations", json={"upload_id": up["id"], "source_upload_id": "nope", "prompt": "x"})
+    assert r.status_code == 404
+
+
+async def test_retry_keeps_the_version_group(ctx):
+    c, _ = ctx
+    orig, marked = await upload(c), await upload(c)
+    t = await _gen(c, marked, "again", source=orig)
+    r = await c.post(f"/generations/{t['id']}/retry")
+    assert r.status_code == 202 and r.json()["source_id"] == orig["id"]
+
+
+async def test_original_is_kept_until_the_last_version_is_deleted(ctx):
+    c, app = ctx
+    orig, m1, m2 = await upload(c), await upload(c), await upload(c)
+    t1 = await _gen(c, m1, "one", source=orig)
+    t2 = await _gen(c, m2, "two", source=orig)
+    st = app.state.storage
+    # the clean original is never a task input, yet it must be protected from direct deletion
+    assert (await c.delete(f"/uploads/{orig['id']}")).status_code == 409
+
+    assert (await c.delete(f"/generations/{t1['id']}")).status_code == 204
+    assert (await c.get(f"/uploads/{m1['id']}")).status_code == 404  # its marked copy goes with it
+    assert (await c.get(f"/uploads/{orig['id']}")).status_code == 200  # original still needed by t2
+    assert (await c.get(f"/generations/{t2['id']}")).json()["source"]["id"] == orig["id"]
+
+    assert (await c.delete(f"/generations/{t2['id']}")).status_code == 204
+    assert (await c.get(f"/uploads/{orig['id']}")).status_code == 404
+    assert (await c.get(f"/uploads/{m2['id']}")).status_code == 404
+    assert not list(st.root.glob("input/*"))
+
+
+async def test_cleanup_never_removes_an_original_that_has_versions(ctx):
+    from datetime import UTC, datetime, timedelta
+
+    from app.models import UploadAsset
+    from app.services.maintenance import cleanup_orphan_uploads
+
+    c, app = ctx
+    orig, marked, stray = await upload(c), await upload(c), await upload(c)
+    await _gen(c, marked, "x", source=orig)
+    sf = app.state.session_factory
+    async with sf() as s:
+        for u in (orig, marked, stray):
+            row = await s.get(UploadAsset, u["id"])
+            row.created_at = datetime.now(UTC) - timedelta(hours=48)
+        await s.commit()
+    assert await cleanup_orphan_uploads(sf, app.state.storage, older_than_hours=24) == 1  # only the stray one
+    assert (await c.get(f"/uploads/{orig['id']}")).status_code == 200
+    assert (await c.get(f"/uploads/{stray['id']}")).status_code == 404

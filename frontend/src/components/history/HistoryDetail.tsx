@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Copy, Download, Maximize2, Trash2, Wand2 } from 'lucide-react'
+import { Copy, Download, Layers, Maximize2, Trash2, Wand2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { CompareSlider } from '@/components/create/CompareSlider'
 import { PreviewDialog } from '@/components/create/PreviewDialog'
@@ -17,11 +17,14 @@ export function HistoryDetail({
   onClose,
   onReuse,
   onDelete,
+  onShowVersions,
 }: {
   task: Generation | null
   onClose: () => void
   onReuse: (t: Generation) => void
   onDelete: (t: Generation) => void
+  /** omit when already browsing the versions of one original */
+  onShowVersions?: (t: Generation) => void
 }) {
   const [view, setView] = useState<View>('result')
   const [preview, setPreview] = useState<ImageAsset | null>(null)
@@ -73,7 +76,7 @@ export function HistoryDetail({
                 </div>
                 <div className="flex min-h-64 items-center justify-center">
                   {view === 'compare' && result ? (
-                    <CompareSlider before={task.upload.url} after={result.url} aspect={result.width / result.height} maxHeight="60dvh" />
+                    <CompareSlider before={task.source.url} after={result.url} aspect={result.width / result.height} maxHeight="60dvh" />
                   ) : view === 'input' || !result ? (
                     <img src={task.upload.url} alt="输入图片" className="max-h-[60dvh] max-w-full rounded object-contain" />
                   ) : (
@@ -124,6 +127,11 @@ export function HistoryDetail({
                   <Button size="sm" onClick={() => onReuse(task)}>
                     <Wand2 /> 复用参数
                   </Button>
+                  {onShowVersions && (
+                    <Button size="sm" variant="outline" onClick={() => onShowVersions(task)}>
+                      <Layers /> 同原图的所有版本
+                    </Button>
+                  )}
                   {isTerminal(task.status) && (
                     <Button size="sm" variant="ghost" className="text-destructive" onClick={() => onDelete(task)}>
                       <Trash2 /> 删除

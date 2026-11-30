@@ -19,7 +19,8 @@ def image_out(a: ImageAsset) -> ImageAssetOut:
 
 
 def task_out(t: GenerationTask) -> GenerationOut:
-    data = {c: getattr(t, c) for c in GenerationOut.model_fields if c not in ("upload", "images")}
+    data = {c: getattr(t, c) for c in GenerationOut.model_fields if c not in ("upload", "source", "images")}
     data["upload"] = upload_out(t.upload)
+    data["source"] = upload_out(t.source)
     data["images"] = [image_out(i) for i in t.images]
     return GenerationOut(**data)

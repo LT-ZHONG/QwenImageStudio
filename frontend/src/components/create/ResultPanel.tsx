@@ -8,6 +8,8 @@ import { formatBytes, formatTime, STATUS_LABEL } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { CompareSlider } from './CompareSlider'
 import { PreviewDialog } from './PreviewDialog'
+import { VersionCompareDialog, type VersionSide } from './VersionCompareDialog'
+import { VersionStrip } from './VersionStrip'
 
 function ProgressView({ task, onCancel }: { task: Generation; onCancel: () => void }) {
   // Only real ComfyUI sampling progress is shown as a percentage; otherwise indeterminate.
@@ -98,14 +100,17 @@ export function ResultPanel({
   loading,
   onCancel,
   onRetry,
+  onSelectVersion,
 }: {
   task: Generation | undefined
   loading: boolean
   onCancel: () => void
   onRetry: () => void
+  onSelectVersion: (id: string) => void
 }) {
   const [preview, setPreview] = useState<ImageAsset | null>(null)
   const [compare, setCompare] = useState(false)
+  const [versionPair, setVersionPair] = useState<{ a: VersionSide; b: VersionSide } | null>(null)
 
   if (!task) {
     return (
@@ -163,7 +168,7 @@ export function ResultPanel({
 
       {compare ? (
         <div className="flex justify-center rounded-xl border bg-muted/30">
-          <CompareSlider before={task.upload.url} after={main.url} aspect={main.width / main.height} />
+          <CompareSlider before={task.source.url} after={main.url} aspect={main.width / main.height} />
         </div>
       ) : (
         <div className={cn('grid gap-3', task.images.length > 1 && 'sm:grid-cols-2')}>
@@ -179,9 +184,11 @@ export function ResultPanel({
         </div>
       )}
 
+      <VersionStrip task={task} onSelect={onSelectVersion} onCompare={(a, b) => setVersionPair({ a, b })} />
       <Details task={task} />
 
       <PreviewDialog task={task} image={preview} onClose={() => setPreview(null)} />
+      <VersionCompareDialog pair={versionPair} onClose={() => setVersionPair(null)} />
     </div>
   )
 }

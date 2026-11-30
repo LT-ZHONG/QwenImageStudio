@@ -68,6 +68,9 @@ class GenerationParams(BaseModel):
 
 class GenerationCreate(BaseModel):
     upload_id: str
+    source_upload_id: str | None = Field(
+        default=None, description="upload_id 是标记过的副本时，对应的干净原图；用于把多个版本归到同一原图"
+    )
     prompt: str = Field(min_length=1, max_length=4000)
     negative_prompt: str = Field(default="", max_length=4000)
     seed: int | None = Field(default=None, ge=0, le=int(_L["seed"].max), description="为空则由后端随机生成")
@@ -108,6 +111,7 @@ class GenerationOut(ORM):
     id: str
     prompt_id: str | None
     upload_id: str
+    source_id: str
     prompt: str
     negative_prompt: str
     model: str
@@ -119,7 +123,17 @@ class GenerationOut(ORM):
     started_at: datetime | None
     completed_at: datetime | None
     upload: UploadOut
+    source: UploadOut
     images: list[ImageAssetOut]
+
+
+class VersionGroupOut(BaseModel):
+    source_id: str
+    source: UploadOut
+    version_count: int
+    succeeded_count: int
+    latest: GenerationOut  # newest succeeded version if any, else newest task
+    last_activity: datetime
 
 
 class QueueStatus(BaseModel):

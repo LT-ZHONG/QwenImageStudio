@@ -100,6 +100,7 @@ class TaskManager:
         seed = req.seed if req.seed is not None else secrets.randbelow(SEED_MAX + 1)
         task = GenerationTask(
             upload_id=upload_id,
+            source_id=req.source_upload_id or upload_id,
             prompt=req.prompt.strip(),
             negative_prompt=req.negative_prompt,
             model=self.wm.model,

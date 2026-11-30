@@ -7,10 +7,13 @@ export function HistoryCard({
   task,
   onOpen,
   onDelete,
+  badge,
 }: {
   task: Generation
   onOpen: () => void
   onDelete: () => void
+  /** e.g. “v3” when showing the versions of one original */
+  badge?: string
 }) {
   const result = task.images[0]
   const p = task.generation_params
@@ -29,12 +32,13 @@ export function HistoryCard({
             </div>
           )}
           <img
-            src={task.upload.thumbnail_url}
+            src={task.source.thumbnail_url}
             alt="输入图片"
             loading="lazy"
             className="absolute bottom-2 left-2 size-14 rounded-lg border-2 border-white object-cover shadow"
           />
           <StatusBadge status={task.status} className="absolute top-2 left-2" />
+          {badge && <span className="absolute right-2 bottom-2 rounded-md bg-black/65 px-1.5 py-0.5 text-xs text-white">{badge}</span>}
         </div>
         <div className="space-y-1 p-3">
           <p className="line-clamp-2 min-h-10 text-sm">{task.prompt}</p>

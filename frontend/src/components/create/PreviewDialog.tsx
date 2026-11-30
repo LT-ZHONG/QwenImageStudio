@@ -70,7 +70,7 @@ export function PreviewDialog({
                 <img src={image.url} alt="生成结果" className="max-h-full max-w-full object-contain" />
               ) : (
                 <CompareSlider
-                  before={task.upload.url}
+                  before={task.source.url}
                   after={image.url}
                   aspect={image.width / image.height}
                   maxHeight="calc(100dvh - 5.5rem)"

@@ -1,15 +1,17 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { History, Loader2, Search, X } from 'lucide-react'
+import { ArrowLeft, History, Layers, LayoutGrid, Loader2, Search, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { DeleteConfirm } from '@/components/history/DeleteConfirm'
+import { GroupCard } from '@/components/history/GroupCard'
 import { HistoryCard } from '@/components/history/HistoryCard'
 import { HistoryDetail } from '@/components/history/HistoryDetail'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useDebounce } from '@/hooks/useDebounce'
 import { api, isTerminal, type Generation, type TaskStatus } from '@/lib/api'
+import { MARK_COLORS } from '@/lib/paint'
 import { cn } from '@/lib/utils'
 import { useApp } from '@/store/app'
 
@@ -29,10 +31,15 @@ export default function HistoryPage() {
   const [status, setStatus] = useState<TaskStatus | ''>('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<Generation | null>(null)
+  const [grouped, setGrouped] = useState(false) // show one card per original image
+  const [sourceId, setSourceId] = useState<string | null>(null) // drill into one original's versions
+  const showGroups = grouped && !sourceId
 
   const list = useInfiniteQuery({
-    queryKey: ['generations', 'history', q, status],
-    queryFn: ({ pageParam }) => api.listGenerations({ limit: PAGE, offset: pageParam, q, status: status || undefined }),
+    queryKey: ['generations', 'history', q, status, sourceId],
+    enabled: !showGroups,
+    queryFn: ({ pageParam }) =>
+      api.listGenerations({ limit: PAGE, offset: pageParam, q, status: status || undefined, source_id: sourceId ?? undefined }),
     initialPageParam: 0,
     getNextPageParam: (last) => (last.offset + last.items.length < last.total ? last.offset + last.items.length : undefined),
     // keep following tasks that are still running
@@ -40,8 +47,17 @@ export default function HistoryPage() {
       query.state.data?.pages.some((p) => p.items.some((t) => !isTerminal(t.status))) ? 4000 : false,
   })
 
+  const groups = useInfiniteQuery({
+    queryKey: ['generations', 'groups', q, status],
+    enabled: showGroups,
+    queryFn: ({ pageParam }) => api.listGroups({ limit: PAGE, offset: pageParam, q, status: status || undefined }),
+    initialPageParam: 0,
+    getNextPageParam: (last) => (last.offset + last.items.length < last.total ? last.offset + last.items.length : undefined),
+  })
+  const view = showGroups ? groups : list // both expose the same paging state
+  const groupItems = groups.data?.pages.flatMap((p) => p.items) ?? []
   const items = list.data?.pages.flatMap((p) => p.items) ?? []
-  const total = list.data?.pages[0]?.total ?? 0
+  const total = (showGroups ? groups : list).data?.pages[0]?.total ?? 0
   const selected = items.find((t) => t.id === selectedId) ?? null
 
   const remove = useMutation({
@@ -61,16 +77,32 @@ export default function HistoryPage() {
     const st = useApp.getState()
     st.reuseParams(t, { keepSeed: true })
     st.setUploadId(t.upload_id)
+    if (t.source_id !== t.upload_id) {
+      // the input was a marked-up copy: keep the link to the clean original so new versions join this history
+      const colors = MARK_COLORS.map((c) => c.name).filter((n) => t.prompt.includes(n))
+      st.setMarkedUpload(t.upload_id, t.source_id, colors)
+    }
     toast.success('参数已填入创作页')
     navigate('/')
   }
 
   const filtered = !!q || !!status
+  const empty = showGroups ? groupItems.length === 0 : items.length === 0
 
   return (
     <div className="mx-auto flex h-full max-w-7xl flex-col gap-4 overflow-y-auto p-4 lg:p-6">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-xl font-semibold">创作历史</h1>
+        {sourceId ? (
+          <Button variant="ghost" size="sm" onClick={() => setSourceId(null)}>
+            <ArrowLeft /> 返回
+          </Button>
+        ) : null}
+        <h1 className="mr-auto text-xl font-semibold">{sourceId ? '同一原图的版本' : '创作历史'}</h1>
+        {!sourceId && (
+          <Button variant={grouped ? 'default' : 'outline'} size="sm" onClick={() => setGrouped((v) => !v)} aria-pressed={grouped}>
+            {grouped ? <Layers /> : <LayoutGrid />} 按原图分组
+          </Button>
+        )}
         <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute top-2 left-2.5 size-4 text-muted-foreground" />
           <Input
@@ -101,18 +133,18 @@ export default function HistoryPage() {
         </div>
       </div>
 
-      {list.isLoading ? (
+      {view.isLoading ? (
         <div className="flex flex-1 items-center justify-center">
           <Loader2 className="size-8 animate-spin text-muted-foreground" />
         </div>
-      ) : list.isError ? (
+      ) : view.isError ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 text-muted-foreground">
-          <p>加载失败：{(list.error as Error).message}</p>
-          <Button variant="outline" onClick={() => list.refetch()}>
+          <p>加载失败：{(view.error as Error).message}</p>
+          <Button variant="outline" onClick={() => view.refetch()}>
             重试
           </Button>
         </div>
-      ) : items.length === 0 ? (
+      ) : empty ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 py-20 text-muted-foreground">
           <History className="size-10" />
           <p className="text-lg font-medium text-foreground">{filtered ? '没有符合条件的记录' : '还没有创作记录'}</p>
@@ -124,15 +156,25 @@ export default function HistoryPage() {
         </div>
       ) : (
         <>
-          <p className="text-xs text-muted-foreground">共 {total} 条记录</p>
+          <p className="text-xs text-muted-foreground">
+            {showGroups ? `共 ${total} 张原图` : sourceId ? `共 ${total} 个版本` : `共 ${total} 条记录`}
+          </p>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {items.map((t) => (
-              <HistoryCard key={t.id} task={t} onOpen={() => setSelectedId(t.id)} onDelete={() => setDeleting(t)} />
-            ))}
+            {showGroups
+              ? groupItems.map((g) => <GroupCard key={g.source_id} group={g} onOpen={() => setSourceId(g.source_id)} />)
+              : items.map((t, i) => (
+                  <HistoryCard
+                    key={t.id}
+                    task={t}
+                    badge={sourceId ? `v${total - i}` : undefined}
+                    onOpen={() => setSelectedId(t.id)}
+                    onDelete={() => setDeleting(t)}
+                  />
+                ))}
           </div>
-          {list.hasNextPage && (
-            <Button variant="outline" className="mx-auto" disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>
-              {list.isFetchingNextPage && <Loader2 className="animate-spin" />} 加载更多
+          {view.hasNextPage && (
+            <Button variant="outline" className="mx-auto" disabled={view.isFetchingNextPage} onClick={() => view.fetchNextPage()}>
+              {view.isFetchingNextPage && <Loader2 className="animate-spin" />} 加载更多
             </Button>
           )}
         </>
@@ -143,6 +185,10 @@ export default function HistoryPage() {
         onClose={() => setSelectedId(null)}
         onReuse={reuse}
         onDelete={setDeleting}
+        onShowVersions={sourceId ? undefined : (t) => {
+          setSelectedId(null)
+          setSourceId(t.source_id)
+        }}
       />
       <DeleteConfirm
         open={!!deleting}
