@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Loader2, XCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { useModels } from '@/components/create/SeedAndParams'
 import { api } from '@/lib/api'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -16,7 +15,6 @@ const THEMES: { value: ThemeMode; label: string }[] = [
 export default function SettingsPage() {
   const theme = useApp((s) => s.theme)
   const setTheme = useApp((s) => s.setTheme)
-  const models = useModels().data
   const qc = useQueryClient()
 
   const save = useMutation({
@@ -89,21 +87,7 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      {models && (
-        <section className="space-y-3">
-          <h2 className="font-medium">当前模型</h2>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-            <dt className="text-muted-foreground">模型</dt>
-            <dd>{models.model}</dd>
-            {Object.entries(models.files).map(([k, v]) => (
-              <div key={k} className="contents">
-                <dt className="text-muted-foreground uppercase">{k}</dt>
-                <dd className="break-all">{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      )}
+      <p className="text-xs text-muted-foreground">Powered by Qwen-Image, an open-source AI model</p>
     </div>
   )
 }
