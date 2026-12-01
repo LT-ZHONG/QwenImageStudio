@@ -6,7 +6,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import (
     SESSION_COOKIE,
-    client_hash_of,
     current_actor,
     current_user,
     get_session,
@@ -18,7 +17,6 @@ from app.models import GenerationTask, User
 from app.schemas import TERMINAL, GenerationCreate, GenerationOut, Page, QueueStatus, RetryRequest, VersionGroupOut, TaskStatus
 from app.services.access import Actor, get_owned_task, get_owned_upload
 from app.services.delete_task import delete_task
-from app.services.guests import GuestIdentity, GuestQuotaError
 from app.services.serializers import task_out
 from app.services.task_manager import QueueFullError
 
@@ -27,19 +25,16 @@ ws_router = APIRouter(tags=["realtime"])
 
 
 async def _spawn(request: Request, s: AsyncSession, actor: Actor, req: GenerationCreate, upload_id: str) -> GenerationTask:
-    """Queue a task for whoever the actor is: a signed-in user, or a visitor spending their free creation."""
+    """Queue a task for whoever the actor is: a signed-in user, or an anonymous visitor (published automatically)."""
     tasks = request.app.state.tasks
     try:
         if actor.user:
             return await tasks.create(s, req, upload_id, user_id=actor.user.id)
-        if request.app.state.settings.guest_creations <= 0 or not actor.guest_id:
+        if not request.app.state.settings.allow_guest_creation or not actor.guest_id:
             raise HTTPException(403, "请登录后使用")
-        guest = GuestIdentity(actor.guest_id, client_hash_of(request))
-        return await tasks.create(s, req, upload_id, guest=guest)
+        return await tasks.create(s, req, upload_id, guest_id=actor.guest_id)
     except QueueFullError as e:
         raise HTTPException(429, str(e), headers={"Retry-After": "30"}) from e
-    except GuestQuotaError as e:
-        raise HTTPException(403, str(e)) from e
 
 
 @router.post("", response_model=GenerationOut, status_code=202)

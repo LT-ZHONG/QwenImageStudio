@@ -7,10 +7,9 @@ from datetime import UTC, datetime
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.models import GenerationTask, GuestUsage, ImageAsset
+from app.models import GenerationTask, ImageAsset
 from app.schemas import TERMINAL, GenerationCreate
 from app.services.comfyui_client import ComfyUIClient, ComfyUIError, PromptResult
-from app.services.guests import GuestIdentity, GuestQuotaError, guest_uses
 from app.services.hub import EventHub
 from app.services.serializers import task_out
 from app.services.storage import Storage
@@ -42,11 +41,9 @@ class TaskManager:
         task_timeout: float = 3600.0,
         max_active: int = 5,
         max_active_per_user: int = 3,
-        guest_creations: int = 1,
     ):
         self.max_active = max_active
         self.max_active_per_user = max_active_per_user
-        self.guest_creations = guest_creations
         self._create_lock = asyncio.Lock()
         self.sf = session_factory
         self.client = client
@@ -97,33 +94,33 @@ class TaskManager:
         upload_id: str,
         *,
         user_id: str | None = None,
-        guest: GuestIdentity | None = None,
+        guest_id: str | None = None,
     ) -> GenerationTask:
-        """Queue a task for a signed-in user, or for an anonymous visitor (one free, automatically public)."""
-        assert (user_id is None) != (guest is None), "exactly one owner"
-        async with self._create_lock:  # make the count-then-insert atomic (also for the guest quota)
+        """Queue a task for a signed-in user, or for an anonymous visitor (automatically public)."""
+        assert (user_id is None) != (guest_id is None), "exactly one owner"
+        async with self._create_lock:  # make the count-then-insert atomic
             active_q = select(func.count()).select_from(GenerationTask).where(
                 GenerationTask.status.in_(["queued", "submitting", "running", "cancelling"])
             )
-            if guest and await guest_uses(s, guest.guest_id, guest.client_hash) >= self.guest_creations:
-                raise GuestQuotaError()
-            if user_id and ((await s.scalar(active_q.where(GenerationTask.user_id == user_id))) or 0) >= self.max_active_per_user:
+            owner = GenerationTask.user_id == user_id if user_id else GenerationTask.guest_id == guest_id
+            # the same per-owner cap applies to visitors, so one of them cannot fill the whole queue
+            if ((await s.scalar(active_q.where(owner))) or 0) >= self.max_active_per_user:
                 raise QueueFullError(self.max_active_per_user, per_user=True)
             if ((await s.scalar(active_q)) or 0) >= self.max_active:
                 raise QueueFullError(self.max_active)
-            return await self._insert(s, req, upload_id, user_id, guest)
+            return await self._insert(s, req, upload_id, user_id, guest_id)
 
     async def _insert(
-        self, s: AsyncSession, req: GenerationCreate, upload_id: str, user_id: str | None, guest: GuestIdentity | None
+        self, s: AsyncSession, req: GenerationCreate, upload_id: str, user_id: str | None, guest_id: str | None
     ) -> GenerationTask:
         seed_mode = "fixed" if req.seed is not None else "random"
         seed = req.seed if req.seed is not None else secrets.randbelow(SEED_MAX + 1)
         task = GenerationTask(
             user_id=user_id,
-            guest_id=guest.guest_id if guest else None,
-            # a visitor's free creation is shown on the public page straight away (once it has succeeded)
-            is_public=guest is not None,
-            published_at=_now() if guest else None,
+            guest_id=guest_id,
+            # a visitor's creation is shown on the public page straight away (once it has succeeded)
+            is_public=guest_id is not None,
+            published_at=_now() if guest_id else None,
             upload_id=upload_id,
             source_id=req.source_upload_id or upload_id,
             prompt=req.prompt.strip(),
@@ -140,9 +137,6 @@ class TaskManager:
             status="queued",
         )
         s.add(task)
-        if guest:
-            await s.flush()  # the task id exists now; the ledger row commits together with the task
-            s.add(GuestUsage(task_id=task.id, guest_id=guest.guest_id, client_hash=guest.client_hash))
         await s.commit()
         await s.refresh(task)
         self.queue.put_nowait(task.id)

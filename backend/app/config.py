@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     max_active_tasks: int = 5  # queued + running tasks allowed at once; more are rejected with 429
     max_active_per_user: int = 3  # same, per user, so one account cannot fill the whole queue
     allow_registration: bool = True  # kill switch for open sign-up
-    guest_creations: int = 1  # free generations per anonymous visitor (by cookie or IP); results are published. 0 = off
+    allow_guest_creation: bool = True  # anonymous visitors may create; their results are published automatically
     guest_uploads_per_hour: int = 8  # per IP, so visitors can't fill the disk with unused uploads
     max_upload_bytes: int = 20 * 1024 * 1024
     max_image_edge: int = 4096

@@ -101,19 +101,6 @@ class ImageAsset(Base):
     task: Mapped[GenerationTask] = relationship(back_populates="images")
 
 
-class GuestUsage(Base):
-    """Ledger of free anonymous generations. Deliberately NOT tied to the task row: deleting a task
-    (e.g. an admin takedown) must not hand the visitor another try."""
-
-    __tablename__ = "guest_usages"
-
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
-    task_id: Mapped[str] = mapped_column(String(32), unique=True)
-    guest_id: Mapped[str] = mapped_column(String(32), index=True)  # the visitor's cookie
-    client_hash: Mapped[str] = mapped_column(String(64), index=True)  # salted hash of their IP
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
-
-
 class AppSetting(Base):
     __tablename__ = "app_settings"
 

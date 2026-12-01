@@ -9,13 +9,12 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import assets, auth, generations, guest, public, settings as settings_api, system, uploads
+from app.api import assets, auth, generations, public, settings as settings_api, system, uploads
 from app.api.deps import origin_allowed
 from app.config import BACKEND_DIR, Settings, get_settings
 from app.db import make_engine, make_session_factory
 from app.frontend import mount_frontend
 from app.logging_setup import setup_logging
-from app.models import AppSetting
 from app.services.maintenance import maintenance_loop, retention_loop
 from app.services.comfyui_client import ComfyUIClient
 from app.services.hub import EventHub
@@ -53,19 +52,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         workflows = WorkflowManager(settings.mapping_file)
         tasks = TaskManager(
             sf, comfy, workflows, storage, hub, settings.task_timeout, settings.max_active_tasks,
-            settings.max_active_per_user, settings.guest_creations,
+            settings.max_active_per_user,
         )
-        # Salt for hashing visitor IPs. Kept in the DB so the quota ledger stays valid.
-        async with sf() as s:
-            salt_row = await s.get(AppSetting, "guest_salt")
-            if salt_row is None:
-                salt_row = AppSetting(key="guest_salt", value=uuid.uuid4().hex)
-                s.add(salt_row)
-                await s.commit()
-            guest_salt = str(salt_row.value)
         for name, value in dict(
             settings=settings, storage=storage, session_factory=sf, comfy=comfy,
-            hub=hub, workflows=workflows, tasks=tasks, guest_salt=guest_salt,
+            hub=hub, workflows=workflows, tasks=tasks,
             limiters=auth.make_limiters(settings.guest_uploads_per_hour),
         ).items():
             setattr(app.state, name, value)
@@ -106,7 +97,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     for r in (
         system.router, auth.router, uploads.router, generations.router, assets.router, settings_api.router,
-        public.router, public.admin_router, guest.router, generations.ws_router,
+        public.router, public.admin_router, generations.ws_router,
     ):
         app.include_router(r, prefix="/api/v1")
     if mount_frontend(app, settings.frontend_dist):

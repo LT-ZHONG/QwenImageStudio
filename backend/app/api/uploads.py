@@ -7,12 +7,11 @@ from PIL import Image, UnidentifiedImageError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import client_hash_of, client_ip, current_actor, ensure_guest, get_session
+from app.api.deps import client_ip, current_actor, ensure_guest, get_session
 from app.models import UploadAsset
 from app.schemas import UploadOut
 from app.services.access import Actor, get_owned_upload, get_viewable_upload
 from app.services.comfyui_client import ComfyUIError
-from app.services.guests import GuestQuotaError, guest_uses
 from app.services.serializers import upload_out
 from app.services.upload_refs import upload_in_use
 from app.services.storage import EXT_MIME, FORMAT_EXT
@@ -20,13 +19,10 @@ from app.services.storage import EXT_MIME, FORMAT_EXT
 router = APIRouter(prefix="/uploads", tags=["uploads"])
 
 
-async def _admit_guest(request: Request, s: AsyncSession, actor: Actor) -> None:
-    """Visitors may upload only while they still have a free creation, and not in bulk."""
-    cfg = request.app.state.settings
-    if cfg.guest_creations <= 0:
+def _admit_guest(request: Request) -> None:
+    """Visitors may upload if guest creation is on, but not in bulk (per-IP hourly limit)."""
+    if not request.app.state.settings.allow_guest_creation:
         raise HTTPException(403, "请登录后使用")
-    if await guest_uses(s, actor.guest_id, client_hash_of(request)) >= cfg.guest_creations:
-        raise HTTPException(403, str(GuestQuotaError()))
     limiter, ip = request.app.state.limiters["guest_upload"], client_ip(request)
     if limiter.blocked(ip):
         raise HTTPException(429, "上传过于频繁，请稍后再试", headers={"Retry-After": "3600"})
@@ -43,7 +39,7 @@ async def create_upload(
 ) -> UploadOut:
     cfg, storage, comfy = request.app.state.settings, request.app.state.storage, request.app.state.comfy
     if not actor.user:
-        await _admit_guest(request, s, actor)
+        _admit_guest(request)
         actor = ensure_guest(request, response, actor)
     data = await file.read(cfg.max_upload_bytes + 1)
     if len(data) > cfg.max_upload_bytes:

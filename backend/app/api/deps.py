@@ -10,7 +10,6 @@ from starlette.requests import HTTPConnection
 
 from app.models import User, UserSession
 from app.services.access import GUEST_ID_RE, Actor
-from app.services.guests import hash_client
 from app.services.security import token_id
 
 SESSION_COOKIE = "qis_session"
@@ -81,10 +80,6 @@ def ensure_guest(request: Request, response: Response, actor: Actor) -> Actor:
 
 def client_ip(conn: HTTPConnection) -> str:
     return conn.client.host if conn.client else "?"
-
-
-def client_hash_of(conn: HTTPConnection) -> str:
-    return hash_client(conn.app.state.guest_salt, client_ip(conn))
 
 
 def origin_allowed(origin: str | None, host: str | None, allowed: list[str]) -> bool:
