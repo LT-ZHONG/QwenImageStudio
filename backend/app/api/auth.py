@@ -40,12 +40,14 @@ async def _start_session(request: Request, response: Response, s: AsyncSession, 
     cfg = request.app.state.settings
     token = new_session_token()
     now = datetime.now(UTC)
-    s.add(UserSession(id=token_id(token), user_id=user.id, expires_at=now + timedelta(days=cfg.session_days)))
+    # Logins never expire (until logout): far-future on the server; browsers cap cookie age at ~400 days anyway.
+    days = 36500
+    s.add(UserSession(id=token_id(token), user_id=user.id, expires_at=now + timedelta(days=days)))
     await s.commit()
     response.set_cookie(
         SESSION_COOKIE,
         token,
-        max_age=cfg.session_days * 86400,
+        max_age=400 * 86400,
         httponly=True,
         samesite="lax",
         secure=cfg.cookie_secure,

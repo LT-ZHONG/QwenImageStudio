@@ -102,7 +102,6 @@ deploy/smoke.sh                   # 部署后检查
 | `QIS_GUEST_UPLOADS_PER_HOUR` | `8` | 同一 IP 每小时可上传的访客图片数 |
 | `QIS_MAX_ACTIVE_PER_USER` | `3` | 单个用户同时排队+运行的任务上限 |
 | `QIS_ALLOW_REGISTRATION` | `true` | 是否开放注册 |
-| `QIS_SESSION_DAYS` | `30` | 登录有效期（天） |
 | `QIS_COOKIE_SECURE` | `false` | HTTPS 部署时设为 `true` |
 | `QIS_ORPHAN_UPLOAD_HOURS` | `24` | 未被任何任务使用的上传图片的保留时间 |
 | `QIS_LOG_LEVEL` | `INFO` | 日志级别 |
