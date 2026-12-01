@@ -32,7 +32,7 @@ cd frontend && npm install && npm run dev          # http://127.0.0.1:5173
 ## 测试
 
 ```bash
-cd backend  && .venv/bin/python -m pytest          # API、任务恢复、备份、客户端（使用假 ComfyUI，无需 GPU）
+cd backend  && .venv/bin/python -m pytest          # API、任务恢复、客户端（使用假 ComfyUI，无需 GPU）
 cd frontend && npm test && npm run lint && npm run build
 ```
 
@@ -48,11 +48,43 @@ deploy/smoke.sh                   # 部署后检查
 ```
 
 脚本会：创建 `.venv` 并安装依赖、`npm ci && npm run build`、渲染并启用
-`qwen-image-studio.service`（主服务）和 `qwen-image-studio-backup.timer`（每日 03:30 备份）。
+`qwen-image-studio.service`（主服务）。升级时会自动停用并移除旧版本安装的每日备份定时器。
 升级：`git pull && sudo deploy/install.sh && sudo systemctl restart qwen-image-studio`（数据库迁移在启动时自动执行）。
 
 > ComfyUI 需自行启动，服务不依赖它：ComfyUI 离线时界面显示「未连接」，上线后自动恢复。
-> 默认只监听 `127.0.0.1`，**应用本身没有登录认证**；若要开放到局域网，设置 `QIS_HOST=0.0.0.0` 并自行在前面加访问控制。
+> 默认只监听 `127.0.0.1`。如需开放到局域网/公网，设置 `QIS_HOST=0.0.0.0`，并务必放在 HTTPS 反向代理之后、设置 `QIS_COOKIE_SECURE=true`；
+> 登录限流按客户端 IP 计，代理需正确传递真实 IP。
+
+### 用户与公开作品
+
+- 开放注册（用户名 + 密码）。**第一个注册的账号自动成为管理员**，并接管升级前已有的历史记录与设置——因此升级后请先自己注册。
+- **升级时，升级前已有的、成功且带结果图的作品会自动成为公开作品**（迁移 `0004`，升级后即对未登录访客可见，包括原图和完整提示词）。
+  不想公开的，注册管理员账号后在「创作历史」里逐个「取消公开」；目前没有批量取消。
+- 未登录：可以浏览公开作品（原图、结果图、完整提示词和参数），看不到任何其他数据；也可以使用「图片创作」，但**只有一次免费机会**，见下。
+- 登录后：只能看到、操作自己的历史、上传和设置；他人的数据一律返回 404。
+- 管理员可把**自己**成功生成的任务发布为公开作品：`PUT /api/v1/admin/generations/{id}/public`，body `{"is_public": true}`（界面：创作历史 → 详情 → 发布为公开作品）。
+  删除该任务同时会下架作品。
+- 开放注册意味着任何人都能占用你的 GPU：用 `QIS_MAX_ACTIVE_PER_USER` 限制单人排队数，不想开放时设 `QIS_ALLOW_REGISTRATION=false`。
+- 暂未提供：改密码、找回密码、管理员禁用/删除用户的接口。
+
+#### 数据保留（24 小时自动删除）
+
+- 已完成（成功、失败、取消）的任务，在**完成 24 小时后**连同提示词、任务记录、生成图片、不再被使用的输入图一起被**永久删除**，不可恢复。每 15 分钟检查一次。设置页有对应的声明。
+- **不会被删除的**：排队中/运行中的任务；公开作品（含访客自动公开的）；管理员账号自己的任务；以及**升级前已存在的数据**（迁移 `0006` 记录了策略起点，只有此后创建的任务才受约束）。
+- 公开作品被管理员「下架」后就恢复为普通作品，会按上述规则在 24 小时后被删。
+- 用 `QIS_RETENTION_HOURS` 调整时长，`0` 表示不自动删除。本项目不再提供备份功能，删除后无法恢复；如果你自行备份了 `backend/storage/`，其中的旧数据不受这个清理影响。
+
+#### 未登录用户的一次免费创作
+
+- 访客可以上传一张图并生成**一次**；**原图、提示词和结果会自动成为公开作品**（生成成功后即在「公开作品」可见），访客自己无法删除。
+  界面会在创作前明确提示并要求勾选同意。
+- **没有任何内容审核**：这些内容在发布前不会经过人工检查。管理员可在「公开作品」里对任意作品「下架」（保留，仍归访客所有）或「删除」（连同文件一并删除）。
+  删除不会返还访客的免费次数。请自行评估内容风险；不想开放时设 `QIS_GUEST_CREATIONS=0`。
+- 次数按「浏览器 cookie **或** IP」任一用过即算用过：只清 cookie 或只换网络都不能再来一次。代价是共用出口 IP（公司、学校、同一 WiFi）的人只有一人能用。
+  生成**失败**的任务会退还次数，取消或被删除的不会。
+- 反向代理场景下，请确保 uvicorn 能拿到真实客户端 IP（部署脚本已带 `--proxy-headers`，并需代理正确设置 `X-Forwarded-For`），否则所有访客会被当作同一个 IP，只有第一个访客能用。
+- 访客上传另外按 IP 限流（`QIS_GUEST_UPLOADS_PER_HOUR`，默认每小时 8 次），且次数用完后不能再上传。
+- 访客在第一个管理员注册之前创作的内容不会被管理员「认领」，仍归访客、仍是公开作品。
 
 ### 配置
 
@@ -63,9 +95,15 @@ deploy/smoke.sh                   # 部署后检查
 | `QIS_COMFYUI_URL` | `http://127.0.0.1:8188` | ComfyUI 地址 |
 | `QIS_HOST` / `QIS_PORT` | `127.0.0.1` / `8000` | 监听地址 |
 | `QIS_STORAGE_DIR` | `backend/storage` | 数据库、图片、日志位置 |
-| `QIS_BACKUP_DIR` / `QIS_BACKUP_KEEP` | `backend/backups` / `14` | 备份目录与保留份数 |
 | `QIS_MAX_UPLOAD_BYTES` | `20971520` | 上传大小上限（前端校验值需同步修改） |
 | `QIS_MAX_ACTIVE_TASKS` | `5` | 同时排队+运行的任务上限，超出返回 429 |
+| `QIS_RETENTION_HOURS` | `24` | 已完成的私有任务及图片在完成多久后被永久删除；`0` 关闭 |
+| `QIS_GUEST_CREATIONS` | `1` | 未登录访客的免费创作次数（结果自动公开）；`0` 关闭访客创作 |
+| `QIS_GUEST_UPLOADS_PER_HOUR` | `8` | 同一 IP 每小时可上传的访客图片数 |
+| `QIS_MAX_ACTIVE_PER_USER` | `3` | 单个用户同时排队+运行的任务上限 |
+| `QIS_ALLOW_REGISTRATION` | `true` | 是否开放注册 |
+| `QIS_SESSION_DAYS` | `30` | 登录有效期（天） |
+| `QIS_COOKIE_SECURE` | `false` | HTTPS 部署时设为 `true` |
 | `QIS_ORPHAN_UPLOAD_HOURS` | `24` | 未被任何任务使用的上传图片的保留时间 |
 | `QIS_LOG_LEVEL` | `INFO` | 日志级别 |
 
@@ -73,22 +111,6 @@ deploy/smoke.sh                   # 部署后检查
 
 - journald：`journalctl -u qwen-image-studio -f`（用户级加 `--user`）
 - 文件：`backend/storage/logs/app.log`，单文件 10 MB，保留 5 份轮转
-
-### 备份与恢复
-
-数据库使用 SQLite 在线备份（服务运行中也一致），连同 `input/`、`images/`、`thumbnails/` 打成一个 `.tar`，
-定时器每日执行，只保留最近 `QIS_BACKUP_KEEP` 份。
-
-```bash
-cd backend
-.venv/bin/python -m app.backup backup                       # 立即备份
-sudo systemctl stop qwen-image-studio                        # 恢复前必须先停服务
-.venv/bin/python -m app.backup restore backups/qis-backup-XXXX.tar --force
-sudo systemctl start qwen-image-studio
-```
-
-`--force` 时旧数据不会被删除，而是改名为 `*.before-restore-<时间>`，确认无误后可手动清理。
-建议把 `backups/` 同步到另一块磁盘或机器。
 
 ### 异常恢复
 
