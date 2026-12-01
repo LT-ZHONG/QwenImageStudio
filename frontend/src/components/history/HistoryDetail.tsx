@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Copy, Download, Layers, Maximize2, Trash2, Wand2 } from 'lucide-react'
+import { Copy, Download, Globe, GlobeLock, Layers, Maximize2, Trash2, Wand2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { CompareSlider } from '@/components/create/CompareSlider'
 import { PreviewDialog } from '@/components/create/PreviewDialog'
@@ -18,6 +18,7 @@ export function HistoryDetail({
   onReuse,
   onDelete,
   onShowVersions,
+  onTogglePublic,
 }: {
   task: Generation | null
   onClose: () => void
@@ -25,6 +26,8 @@ export function HistoryDetail({
   onDelete: (t: Generation) => void
   /** omit when already browsing the versions of one original */
   onShowVersions?: (t: Generation) => void
+  /** admins only: publish / unpublish this task as a public showcase case */
+  onTogglePublic?: (t: Generation, next: boolean) => void
 }) {
   const [view, setView] = useState<View>('result')
   const [preview, setPreview] = useState<ImageAsset | null>(null)
@@ -33,6 +36,7 @@ export function HistoryDetail({
   const rows = task
     ? ([
         ['状态', null],
+        ['公开作品',task.is_public ? `已公开 · ${formatTime(task.published_at)}` : '否'],
         ['模型', task.model],
         ['Seed', `${task.generation_params.seed}${task.generation_params.seed_mode === 'random' ? '（随机）' : ''}`],
         ['Steps / CFG / Denoise', `${task.generation_params.steps} / ${task.generation_params.cfg} / ${task.generation_params.denoise}`],
@@ -130,6 +134,11 @@ export function HistoryDetail({
                   {onShowVersions && (
                     <Button size="sm" variant="outline" onClick={() => onShowVersions(task)}>
                       <Layers /> 同原图的所有版本
+                    </Button>
+                  )}
+                  {onTogglePublic && task.status === 'succeeded' && result && (
+                    <Button size="sm" variant="outline" onClick={() => onTogglePublic(task, !task.is_public)}>
+                      {task.is_public ? <GlobeLock /> : <Globe />} {task.is_public ? '取消公开' : '发布为公开作品'}
                     </Button>
                   )}
                   {isTerminal(task.status) && (

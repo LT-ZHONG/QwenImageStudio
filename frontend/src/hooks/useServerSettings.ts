@@ -1,10 +1,13 @@
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useMe } from '@/hooks/useAuth'
 import { api } from '@/lib/api'
 import { useApp } from '@/store/app'
 
 export function useServerSettings() {
-  return useQuery({ queryKey: ['settings'], queryFn: api.getSettings, staleTime: Infinity })
+  const { data: me } = useMe()
+  // settings are per account: visitors keep the locally stored theme
+  return useQuery({ queryKey: ['settings'], queryFn: api.getSettings, staleTime: Infinity, enabled: !!me })
 }
 
 /** Applies server-stored preferences: theme always, default params on the very first run. */

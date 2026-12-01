@@ -9,6 +9,7 @@ import { HistoryCard } from '@/components/history/HistoryCard'
 import { HistoryDetail } from '@/components/history/HistoryDetail'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useMe } from '@/hooks/useAuth'
 import { useDebounce } from '@/hooks/useDebounce'
 import { api, isTerminal, type Generation, type TaskStatus } from '@/lib/api'
 import { MARK_COLORS } from '@/lib/paint'
@@ -26,6 +27,7 @@ const FILTERS: { value: TaskStatus | ''; label: string }[] = [
 export default function HistoryPage() {
   const navigate = useNavigate()
   const qc = useQueryClient()
+  const { data: me } = useMe()
   const [search, setSearch] = useState('')
   const q = useDebounce(search.trim())
   const [status, setStatus] = useState<TaskStatus | ''>('')
@@ -69,6 +71,17 @@ export default function HistoryPage() {
       qc.invalidateQueries({ queryKey: ['generations'] })
       setDeleting(null)
       setSelectedId(null)
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+
+  const publish = useMutation({
+    mutationFn: ({ t, next }: { t: Generation; next: boolean }) => api.setPublic(t.id, next),
+    onSuccess: (g) => {
+      toast.success(g.is_public ? '已发布到公开作品' : '已取消公开')
+      qc.invalidateQueries({ queryKey: ['generations'] })
+      qc.invalidateQueries({ queryKey: ['public'] })
+      qc.setQueryData(['generation', g.id], g)
     },
     onError: (e: Error) => toast.error(e.message),
   })
@@ -185,6 +198,7 @@ export default function HistoryPage() {
         onClose={() => setSelectedId(null)}
         onReuse={reuse}
         onDelete={setDeleting}
+        onTogglePublic={me?.role === 'admin' && !publish.isPending ? (t, next) => publish.mutate({ t, next }) : undefined}
         onShowVersions={sourceId ? undefined : (t) => {
           setSelectedId(null)
           setSourceId(t.source_id)

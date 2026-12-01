@@ -43,6 +43,33 @@ export interface GenerationParams {
   seed_mode: 'random' | 'fixed'
 }
 
+export interface User {
+  id: string
+  username: string
+  role: 'user' | 'admin'
+  created_at: string
+}
+
+/** What visitors get for a showcase case: no owner, no original filename, only the clean original. */
+export interface PublicUpload {
+  id: string
+  width: number
+  height: number
+  url: string
+  thumbnail_url: string
+}
+
+export interface PublicGeneration {
+  id: string
+  prompt: string
+  negative_prompt: string
+  model: string
+  generation_params: GenerationParams
+  published_at: string
+  source: PublicUpload
+  images: ImageAsset[]
+}
+
 export interface Generation {
   id: string
   prompt_id: string | null
@@ -56,6 +83,8 @@ export interface Generation {
   status: TaskStatus
   progress: number
   error_message: string | null
+  is_public: boolean
+  published_at: string | null
   created_at: string
   started_at: string | null
   completed_at: string | null
@@ -133,6 +162,15 @@ export interface QueueStatus {
   limit: number
 }
 
+/** How much of the free anonymous creation this visitor has left. */
+export interface GuestQuota {
+  /** false: anonymous creation is switched off on this server */
+  enabled: boolean
+  limit: number
+  used: number
+  exhausted: boolean
+}
+
 export class ApiError extends Error {
   status: number
   constructor(status: number, message: string) {
@@ -142,6 +180,12 @@ export class ApiError extends Error {
 }
 
 const BASE = '/api/v1'
+
+let onUnauthorized: (() => void) | null = null
+/** Called when a signed-in-only endpoint answers 401 (session expired or revoked). */
+export function setUnauthorizedHandler(fn: (() => void) | null) {
+  onUnauthorized = fn
+}
 
 function detailToMessage(detail: unknown): string {
   if (typeof detail === 'string') return detail
@@ -167,6 +211,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       /* non-JSON error body */
     }
+    // /auth/* uses 401 for "wrong password", which the login form shows itself
+    if (res.status === 401 && !path.startsWith('/auth/')) onUnauthorized?.()
     throw new ApiError(res.status, msg)
   }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T)
@@ -178,7 +224,27 @@ const json = (method: string, body?: unknown): RequestInit => ({
   body: body === undefined ? undefined : JSON.stringify(body),
 })
 
+const qs = (params: object) => {
+  const q = new URLSearchParams()
+  Object.entries(params).forEach(([k, v]) => v !== undefined && v !== '' && q.set(k, String(v)))
+  return q.toString()
+}
+
 export const api = {
+  me: () => request<User | null>('/auth/me'),
+  login: (username: string, password: string) => request<User>('/auth/login', json('POST', { username, password })),
+  register: (username: string, password: string) =>
+    request<User>('/auth/register', json('POST', { username, password })),
+  logout: () => request<void>('/auth/logout', { method: 'POST' }),
+
+  listPublic: (params: { limit?: number; offset?: number; q?: string } = {}) =>
+    request<Page<PublicGeneration>>(`/public/generations?${qs(params)}`),
+  setPublic: (id: string, is_public: boolean) =>
+    request<Generation>(`/admin/generations/${id}/public`, json('PUT', { is_public })),
+  /** admin moderation: delete a public case (and its files) */
+  takedown: (id: string) => request<void>(`/admin/generations/${id}`, { method: 'DELETE' }),
+  guestQuota: () => request<GuestQuota>('/guest/quota'),
+
   health: () => request<{ status: string; version: string }>('/health'),
   comfyStatus: () => request<ComfyStatus>('/comfyui/status'),
   models: () => request<ModelsInfo>('/models'),

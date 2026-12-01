@@ -17,6 +17,8 @@ interface Draft {
   resolution: number
 }
 
+export type ReusableParams = Pick<Generation, 'prompt' | 'negative_prompt' | 'generation_params'>
+
 interface AppState extends Draft {
   theme: ThemeMode
   sidebarCollapsed: boolean
@@ -37,8 +39,10 @@ interface AppState extends Draft {
   clearMarks: () => void
   setActiveTaskId: (id: string | null) => void
   applyDefaults: (d: DefaultParams) => void
-  /** Copy a past task's prompt/params back into the creation form. */
-  reuseParams: (g: Generation, opts?: { keepSeed?: boolean }) => void
+  /** Forget everything tied to the previous account (its upload / task ids would 404 for the next one). */
+  resetSession: () => void
+  /** Copy a past task's (or a showcase case's) prompt/params back into the creation form. */
+  reuseParams: (g: ReusableParams, opts?: { keepSeed?: boolean }) => void
 }
 
 export const useApp = create<AppState>()(
@@ -68,6 +72,8 @@ export const useApp = create<AppState>()(
         set({ uploadId, originalUploadId, markColors: colors?.length ? colors : ['红色'] }),
       clearMarks: () => set((s) => ({ uploadId: s.originalUploadId ?? s.uploadId, originalUploadId: null })),
       setActiveTaskId: (activeTaskId) => set({ activeTaskId }),
+      resetSession: () =>
+        set({ uploadId: null, originalUploadId: null, activeTaskId: null, defaultsApplied: false }),
       applyDefaults: (d) =>
         set({
           steps: d.steps,

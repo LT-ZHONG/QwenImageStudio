@@ -38,11 +38,16 @@ export function useGeneration(taskId: string | null) {
         const msg = JSON.parse(ev.data)
         if (msg.type === 'task') {
           qc.setQueryData<Generation>(['generation', taskId], msg.task)
-          if (isTerminal(msg.task.status)) qc.invalidateQueries({ queryKey: ['generations'] })
+          if (isTerminal(msg.task.status)) {
+            qc.invalidateQueries({ queryKey: ['generations'] })
+            qc.invalidateQueries({ queryKey: ['public'] }) // a visitor's finished creation is published
+            qc.invalidateQueries({ queryKey: ['guest-quota'] }) // a failed one gives the free try back
+          }
         }
       }
-      ws.onclose = () => {
-        if (closed) return
+      ws.onclose = (ev) => {
+        // 4401 neither signed in nor a known visitor, 4403 foreign origin: retrying cannot help
+        if (closed || ev.code === 4401 || ev.code === 4403) return
         timer = setTimeout(connect, Math.min(1000 * 2 ** attempt++, 10000))
       }
     }

@@ -24,7 +24,7 @@ const EXAMPLES = [
   '把招牌上的“稻穗”两个字改成“过海”，保持原有的字体风格、颜色、透视效果以及光照阴影不变，高清印刷质感。',
 ]
 
-export function PromptEditor({ disabled }: { disabled?: boolean }) {
+export function PromptEditor({ disabled, canBrowseHistory = true }: { disabled?: boolean; canBrowseHistory?: boolean }) {
   const prompt = useApp((s) => s.prompt)
   const negative = useApp((s) => s.negativePrompt)
   const setDraft = useApp((s) => s.setDraft)
@@ -36,7 +36,7 @@ export function PromptEditor({ disabled }: { disabled?: boolean }) {
   const history = useQuery({
     queryKey: ['generations', 'prompt-history'],
     queryFn: () => api.listGenerations({ limit: 30 }),
-    enabled: showHistory,
+    enabled: showHistory && canBrowseHistory, // visitors have no history of their own to browse
   })
   const pastPrompts = [...new Set(history.data?.items.map((g) => g.prompt) ?? [])].slice(0, 8)
 
@@ -45,9 +45,11 @@ export function PromptEditor({ disabled }: { disabled?: boolean }) {
       <div className="flex items-center justify-between">
         <Label htmlFor="prompt">提示词</Label>
         <div className="flex items-center gap-1">
-          <Button size="xs" variant="ghost" onClick={() => setShowHistory((v) => !v)} disabled={disabled}>
-            <History /> 历史
-          </Button>
+          {canBrowseHistory && (
+            <Button size="xs" variant="ghost" onClick={() => setShowHistory((v) => !v)} disabled={disabled}>
+              <History /> 历史
+            </Button>
+          )}
           <Button size="xs" variant="ghost" onClick={() => setDraft({ prompt: '' })} disabled={disabled || !prompt}>
             <X /> 清空
           </Button>

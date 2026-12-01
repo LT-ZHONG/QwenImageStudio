@@ -1,7 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Loader2, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
+import { GuestNotice } from '@/components/create/GuestNotice'
 import { ImageUploader } from '@/components/create/ImageUploader'
 import { PromptEditor } from '@/components/create/PromptEditor'
 import { ResultPanel } from '@/components/create/ResultPanel'
@@ -11,6 +12,7 @@ import { QueueNotice } from '@/components/create/QueueNotice'
 import { Button } from '@/components/ui/button'
 import { api, isTerminal, type GenerationCreate } from '@/lib/api'
 import { useGeneration } from '@/hooks/useGeneration'
+import { GUEST_QUOTA_KEY, useGuestQuota } from '@/hooks/useGuestQuota'
 import { useApp } from '@/store/app'
 
 export default function CreatePage() {
@@ -18,6 +20,10 @@ export default function CreatePage() {
   const app = useApp()
   const models = useModels().data
   const { data: task, isLoading, error } = useGeneration(app.activeTaskId)
+  const { isGuest, quota } = useGuestQuota()
+  // a visitor's creation is published, so they must agree to that first (asked again on every page load)
+  const [consent, setConsent] = useState(false)
+  const guestBlocked = isGuest && !!quota && (!quota.enabled || quota.exhausted)
 
   // a remembered task that no longer exists
   const setActiveTaskId = useApp((s) => s.setActiveTaskId)
@@ -43,8 +49,12 @@ export default function CreatePage() {
     app.setActiveTaskId(g.id)
     qc.invalidateQueries({ queryKey: ['generations'] })
     qc.invalidateQueries({ queryKey: ['queue-status'] })
+    qc.invalidateQueries({ queryKey: GUEST_QUOTA_KEY }) // a visitor's free try is spent now
   }
-  const onError = (e: Error) => toast.error(e.message)
+  const onError = (e: Error) => {
+    toast.error(e.message)
+    qc.invalidateQueries({ queryKey: GUEST_QUOTA_KEY }) // e.g. "already used": refresh what the page shows
+  }
 
   const generate = useMutation({ mutationFn: () => api.createGeneration(draft), onSuccess: onCreated, onError })
   const retry = useMutation({
@@ -66,12 +76,18 @@ export default function CreatePage() {
   return (
     <div className="flex flex-col lg:h-full lg:flex-row">
       <section className="w-full shrink-0 space-y-6 border-b p-4 lg:w-[26rem] lg:overflow-y-auto lg:border-r lg:border-b-0 lg:p-5">
-        <ImageUploader disabled={busy} />
-        <PromptEditor disabled={busy} />
+        <ImageUploader disabled={busy || guestBlocked} />
+        <PromptEditor disabled={busy} canBrowseHistory={!isGuest} />
         <SeedControl disabled={busy} lastSeed={task?.generation_params.seed} />
         <AdvancedParams disabled={busy} />
         <div className="sticky bottom-0 -mx-1 space-y-2 bg-background/90 px-1 pt-2 pb-1 backdrop-blur">
-          <Button size="lg" className="h-11 w-full text-base" disabled={!!problem || busy || generate.isPending} onClick={submit}>
+          {isGuest && <GuestNotice quota={quota} consent={consent} onConsent={setConsent} disabled={busy} />}
+          <Button
+            size="lg"
+            className="h-11 w-full text-base"
+            disabled={!!problem || busy || generate.isPending || guestBlocked || (isGuest && !consent)}
+            onClick={submit}
+          >
             {generate.isPending || busy ? <Loader2 className="animate-spin" /> : <Sparkles />}
             {busy ? '生成中…' : '生成图片'}
           </Button>

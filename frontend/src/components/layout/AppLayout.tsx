@@ -1,16 +1,21 @@
 import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { History, Menu, PanelLeftClose, PanelLeftOpen, Settings, Wand2 } from 'lucide-react'
+import { History, LogIn, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, Wand2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
+import { useLogout, useMe } from '@/hooks/useAuth'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useApp } from '@/store/app'
 
-const NAV = [
-  { to: '/', label: '图片创作', icon: Wand2 },
+const GALLERY = { to: '/gallery', label: '公开作品', icon: Sparkles }
+const CREATE = { to: '/', label: '图片创作', icon: Wand2 }
+const GUEST_NAV = [CREATE, GALLERY]
+const PRIVATE_NAV = [
+  CREATE,
   { to: '/history', label: '创作历史', icon: History },
+  GALLERY,
   { to: '/settings', label: '设置', icon: Settings },
 ]
 
@@ -29,7 +34,9 @@ export function useComfyStatus() {
 }
 
 function StatusDot({ collapsed }: { collapsed: boolean }) {
+  const { data: me } = useMe()
   const { data } = useComfyStatus()
+  if (!me) return null // visitors only see the showcase; the ComfyUI link is the owner's business
   const state = data === undefined ? 'checking' : data.online ? 'online' : 'offline'
   const text = { checking: '检测中…', online: 'ComfyUI 已连接', offline: 'ComfyUI 未连接' }[state]
   return (
@@ -47,10 +54,47 @@ function StatusDot({ collapsed }: { collapsed: boolean }) {
   )
 }
 
+function UserBox({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+  const { data: me } = useMe()
+  const logout = useLogout()
+  if (!me) {
+    return (
+      <div className="p-2">
+        <Link
+          to="/login"
+          onClick={onNavigate}
+          title="登录"
+          className={cn(
+            'flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground',
+            collapsed && 'justify-center px-0',
+          )}
+        >
+          <LogIn className="size-4 shrink-0" />
+          {!collapsed && '登录 / 注册'}
+        </Link>
+      </div>
+    )
+  }
+  return (
+    <div className={cn('flex items-center gap-2 px-3 py-2 text-sm', collapsed && 'justify-center px-0')}>
+      {!collapsed && (
+        <div className="min-w-0 flex-1" title={me.username}>
+          <div className="truncate font-medium">{me.username}</div>
+          {me.role === 'admin' && <div className="text-xs text-muted-foreground">管理员</div>}
+        </div>
+      )}
+      <Button variant="ghost" size="icon" title="退出登录" aria-label="退出登录" disabled={logout.isPending} onClick={() => logout.mutate()}>
+        <LogOut />
+      </Button>
+    </div>
+  )
+}
+
 function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+  const { data: me } = useMe()
   return (
     <nav className="flex-1 space-y-1 p-2">
-      {NAV.map(({ to, label, icon: Icon }) => (
+      {(me ? PRIVATE_NAV : GUEST_NAV).map(({ to, label, icon: Icon }) => (
         <NavLink
           key={to}
           to={to}
@@ -87,6 +131,7 @@ export function AppLayout() {
         </div>
         <NavList collapsed={collapsed} />
         <StatusDot collapsed={collapsed} />
+        <UserBox collapsed={collapsed} />
         <Button variant="ghost" size="sm" className="m-2" onClick={toggle} title={collapsed ? '展开导航' : '折叠导航'}>
           {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
           {!collapsed && '折叠'}
@@ -112,6 +157,7 @@ export function AppLayout() {
           <div className="flex h-full flex-col">
             <NavList collapsed={false} onNavigate={() => setDrawer(false)} />
             <StatusDot collapsed={false} />
+            <UserBox collapsed={false} onNavigate={() => setDrawer(false)} />
           </div>
         </SheetContent>
       </Sheet>

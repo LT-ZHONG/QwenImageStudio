@@ -1,4 +1,4 @@
-import { ImageOff, Loader2, Trash2 } from 'lucide-react'
+import { Globe, ImageOff, Loader2, Trash2 } from 'lucide-react'
 import { isTerminal, type Generation } from '@/lib/api'
 import { formatTime } from '@/lib/format'
 import { StatusBadge } from './StatusBadge'
@@ -38,6 +38,11 @@ export function HistoryCard({
             className="absolute bottom-2 left-2 size-14 rounded-lg border-2 border-white object-cover shadow"
           />
           <StatusBadge status={task.status} className="absolute top-2 left-2" />
+          {task.is_public && (
+            <span title="已公开" className="absolute top-2 left-16 flex items-center gap-1 rounded-md bg-black/65 px-1.5 py-0.5 text-xs text-white">
+              <Globe className="size-3" /> 公开
+            </span>
+          )}
           {badge && <span className="absolute right-2 bottom-2 rounded-md bg-black/65 px-1.5 py-0.5 text-xs text-white">{badge}</span>}
         </div>
         <div className="space-y-1 p-3">

@@ -87,6 +87,13 @@ export default function SettingsPage() {
         </div>
       </section>
 
+      <section className="space-y-3">
+        <h2 className="font-medium">数据和隐私</h2>
+        <p className="text-sm text-muted-foreground">
+          提示词、任务记录和生成图片将在 24 小时后被永久删除，请及时下载作品，勿提交机密或敏感信息。
+        </p>
+      </section>
+
       <p className="text-xs text-muted-foreground">Powered by Qwen-Image, an open-source AI model</p>
     </div>
   )

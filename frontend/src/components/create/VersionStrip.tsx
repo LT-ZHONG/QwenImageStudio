@@ -1,16 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
 import { Columns2, ImageOff, Loader2 } from 'lucide-react'
+import { useMe } from '@/hooks/useAuth'
 import { api, isTerminal, type Generation } from '@/lib/api'
 import { STATUS_LABEL } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { VersionSide } from './VersionCompareDialog'
 
-/** All results made from the same original image, oldest first (v1, v2, …). */
+/** All results made from the same original image, oldest first (v1, v2, …). Signed-in users only. */
 export function useVersions(sourceId: string | undefined) {
+  const { data: me } = useMe()
   return useQuery({
     queryKey: ['generations', 'versions', sourceId],
     queryFn: () => api.listGenerations({ source_id: sourceId, limit: 100 }),
-    enabled: !!sourceId,
+    enabled: !!sourceId && !!me,
     select: (page) => [...page.items].sort((a, b) => a.created_at.localeCompare(b.created_at)),
   })
 }
