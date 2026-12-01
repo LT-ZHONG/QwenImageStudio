@@ -13,6 +13,12 @@ class Settings(BaseSettings):
     database_path: Path | None = None  # default: <storage_dir>/qwen_studio.db
     mapping_file: Path = BACKEND_DIR / "workflow_mapping.json"
     max_active_tasks: int = 5  # queued + running tasks allowed at once; more are rejected with 429
+    max_active_per_user: int = 3  # same, per user, so one account cannot fill the whole queue
+    allow_registration: bool = True  # kill switch for open sign-up
+    guest_creations: int = 1  # free generations per anonymous visitor (by cookie or IP); results are published. 0 = off
+    guest_uploads_per_hour: int = 8  # per IP, so visitors can't fill the disk with unused uploads
+    session_days: int = 30
+    cookie_secure: bool = False  # set true when served over HTTPS
     max_upload_bytes: int = 20 * 1024 * 1024
     max_image_edge: int = 4096
     min_image_edge: int = 64
@@ -23,9 +29,8 @@ class Settings(BaseSettings):
     frontend_dist: Path = BACKEND_DIR.parent / "frontend" / "dist"
     log_dir: Path | None = None  # default: <storage_dir>/logs
     log_level: str = "INFO"
-    backup_dir: Path = BACKEND_DIR / "backups"
-    backup_keep: int = 14
     orphan_upload_hours: float = 24.0  # uploads never used by a task are removed after this long
+    retention_hours: float = 24.0  # finished private tasks + images are deleted this long after completion; 0 = keep forever
     maintenance_interval_hours: float = 6.0
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 

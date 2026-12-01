@@ -1,16 +1,18 @@
 import asyncio
 import io
 
-from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from PIL import Image, UnidentifiedImageError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_session
+from app.api.deps import client_hash_of, client_ip, current_actor, ensure_guest, get_session
 from app.models import UploadAsset
 from app.schemas import UploadOut
+from app.services.access import Actor, get_owned_upload, get_viewable_upload
 from app.services.comfyui_client import ComfyUIError
+from app.services.guests import GuestQuotaError, guest_uses
 from app.services.serializers import upload_out
 from app.services.upload_refs import upload_in_use
 from app.services.storage import EXT_MIME, FORMAT_EXT
@@ -18,9 +20,31 @@ from app.services.storage import EXT_MIME, FORMAT_EXT
 router = APIRouter(prefix="/uploads", tags=["uploads"])
 
 
+async def _admit_guest(request: Request, s: AsyncSession, actor: Actor) -> None:
+    """Visitors may upload only while they still have a free creation, and not in bulk."""
+    cfg = request.app.state.settings
+    if cfg.guest_creations <= 0:
+        raise HTTPException(403, "请登录后使用")
+    if await guest_uses(s, actor.guest_id, client_hash_of(request)) >= cfg.guest_creations:
+        raise HTTPException(403, str(GuestQuotaError()))
+    limiter, ip = request.app.state.limiters["guest_upload"], client_ip(request)
+    if limiter.blocked(ip):
+        raise HTTPException(429, "上传过于频繁，请稍后再试", headers={"Retry-After": "3600"})
+    limiter.hit(ip)
+
+
 @router.post("", response_model=UploadOut, status_code=201)
-async def create_upload(request: Request, file: UploadFile, s: AsyncSession = Depends(get_session)) -> UploadOut:
+async def create_upload(
+    request: Request,
+    response: Response,
+    file: UploadFile,
+    s: AsyncSession = Depends(get_session),
+    actor: Actor = Depends(current_actor),
+) -> UploadOut:
     cfg, storage, comfy = request.app.state.settings, request.app.state.storage, request.app.state.comfy
+    if not actor.user:
+        await _admit_guest(request, s, actor)
+        actor = ensure_guest(request, response, actor)
     data = await file.read(cfg.max_upload_bytes + 1)
     if len(data) > cfg.max_upload_bytes:
         raise HTTPException(413, f"文件超过 {cfg.max_upload_bytes // 1024 // 1024}MB 限制")
@@ -50,6 +74,8 @@ async def create_upload(request: Request, file: UploadFile, s: AsyncSession = De
         width=w,
         height=h,
         comfy_filename="",
+        user_id=actor.user.id if actor.user else None,
+        guest_id=actor.guest_id,
     )
     try:
         comfy_name = await comfy.upload_image(f"qis_{key.split('/')[-1]}", data, mime)
@@ -62,35 +88,36 @@ async def create_upload(request: Request, file: UploadFile, s: AsyncSession = De
     return upload_out(upload)
 
 
-async def _get(s: AsyncSession, upload_id: str) -> UploadAsset:
-    u = await s.get(UploadAsset, upload_id)
-    if u is None:
-        raise HTTPException(404, "上传记录不存在")
-    return u
-
-
 @router.get("/{upload_id}", response_model=UploadOut)
-async def get_upload(upload_id: str, s: AsyncSession = Depends(get_session)) -> UploadOut:
-    return upload_out(await _get(s, upload_id))
+async def get_upload(
+    upload_id: str, s: AsyncSession = Depends(get_session), actor: Actor = Depends(current_actor)
+) -> UploadOut:
+    return upload_out(await get_owned_upload(s, upload_id, actor))
 
 
 @router.get("/{upload_id}/file")
-async def upload_file(upload_id: str, request: Request, s: AsyncSession = Depends(get_session)) -> FileResponse:
-    u = await _get(s, upload_id)
+async def upload_file(
+    upload_id: str, request: Request, s: AsyncSession = Depends(get_session), actor: Actor = Depends(current_actor)
+) -> FileResponse:
+    u = await get_viewable_upload(s, upload_id, actor)
     return FileResponse(request.app.state.storage.resolve(u.storage_key), media_type=u.mime_type)
 
 
 @router.get("/{upload_id}/thumbnail")
-async def upload_thumbnail(upload_id: str, request: Request, s: AsyncSession = Depends(get_session)) -> FileResponse:
-    u = await _get(s, upload_id)
+async def upload_thumbnail(
+    upload_id: str, request: Request, s: AsyncSession = Depends(get_session), actor: Actor = Depends(current_actor)
+) -> FileResponse:
+    u = await get_viewable_upload(s, upload_id, actor)
     storage = request.app.state.storage
     key = await asyncio.to_thread(storage.input_thumbnail, u.storage_key)
     return FileResponse(storage.resolve(key), media_type="image/webp")
 
 
 @router.delete("/{upload_id}", status_code=204)
-async def delete_upload(upload_id: str, request: Request, s: AsyncSession = Depends(get_session)) -> None:
-    u = await _get(s, upload_id)
+async def delete_upload(
+    upload_id: str, request: Request, s: AsyncSession = Depends(get_session), actor: Actor = Depends(current_actor)
+) -> None:
+    u = await get_owned_upload(s, upload_id, actor)
     if await upload_in_use(s, u.id):
         raise HTTPException(409, "该图片已被生成任务引用，无法删除")
     storage = request.app.state.storage

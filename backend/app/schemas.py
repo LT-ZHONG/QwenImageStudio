@@ -17,6 +17,24 @@ class ORM(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+# ---- auth ------------------------------------------------------------------
+class Credentials(BaseModel):
+    username: str = Field(min_length=3, max_length=32, pattern=r"^[A-Za-z0-9_.-]+$")
+    password: str = Field(min_length=8, max_length=128)
+
+    @model_validator(mode="after")
+    def _lower(self):
+        self.username = self.username.lower()
+        return self
+
+
+class UserOut(ORM):
+    id: str
+    username: str
+    role: Literal["user", "admin"]
+    created_at: datetime
+
+
 # ---- system ----------------------------------------------------------------
 class HealthOut(BaseModel):
     status: str
@@ -119,12 +137,39 @@ class GenerationOut(ORM):
     status: TaskStatus
     progress: float
     error_message: str | None
+    is_public: bool
+    published_at: datetime | None
     created_at: datetime
     started_at: datetime | None
     completed_at: datetime | None
     upload: UploadOut
     source: UploadOut
     images: list[ImageAssetOut]
+
+
+class PublicUploadOut(BaseModel):
+    """The clean original of a showcase case. No filename: it can carry personal information."""
+
+    id: str
+    width: int
+    height: int
+    url: str
+    thumbnail_url: str
+
+
+class PublicGenerationOut(BaseModel):
+    id: str
+    prompt: str
+    negative_prompt: str
+    model: str
+    generation_params: GenerationParams
+    published_at: datetime
+    source: PublicUploadOut
+    images: list[ImageAssetOut]
+
+
+class PublishRequest(BaseModel):
+    is_public: bool
 
 
 class VersionGroupOut(BaseModel):

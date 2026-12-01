@@ -50,6 +50,19 @@ class FakeComfy:
         return "interrupted"
 
 
+async def login(c, name="alice", password="correct horse") -> dict:
+    """Sign in as `name`, registering first if needed. The client keeps the session cookie."""
+    r = await c.post("/auth/register", json={"username": name, "password": password})
+    if r.status_code == 409:
+        r = await c.post("/auth/login", json={"username": name, "password": password})
+    assert r.status_code in (200, 201), r.text
+    return r.json()
+
+
+def new_client(app) -> httpx.AsyncClient:
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t/api/v1")
+
+
 @pytest.fixture
 async def ctx(tmp_path, monkeypatch):
     monkeypatch.setattr(app_main, "ComfyUIClient", FakeComfy)
@@ -57,6 +70,7 @@ async def ctx(tmp_path, monkeypatch):
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://t/api/v1") as c:
+            await login(c)  # the first account is the admin
             yield c, app
 
 
@@ -157,6 +171,7 @@ async def test_queue_limit_returns_429_and_frees_up(tmp_path, monkeypatch):
     async with app.router.lifespan_context(app):
         app.state.comfy.block.clear()
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t/api/v1") as c:
+            await login(c)
             up = await upload(c)
             body = {"upload_id": up["id"], "prompt": "x"}
             ids = [(await c.post("/generations", json=body)).json()["id"] for _ in range(2)]

@@ -5,10 +5,12 @@ import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.models import GenerationTask, ImageAsset, UploadAsset
+from app.models import AppSetting, GenerationTask, ImageAsset, UploadAsset, User, UserSession
+from app.schemas import TERMINAL
+from app.services.delete_task import delete_task
 from app.services.storage import Storage
 
 log = logging.getLogger(__name__)
@@ -52,10 +54,76 @@ async def cleanup_orphan_files(sf: async_sessionmaker[AsyncSession], storage: St
     return removed
 
 
+async def cleanup_expired_sessions(sf: async_sessionmaker[AsyncSession]) -> int:
+    async with sf() as s:
+        res = await s.execute(delete(UserSession).where(UserSession.expires_at < datetime.now(UTC)))
+        await s.commit()
+        return res.rowcount or 0
+
+
+async def cleanup_expired_tasks(sf: async_sessionmaker[AsyncSession], storage: Storage, retention_hours: float) -> int:
+    """Permanently delete finished tasks (with their images and unused inputs) 24h after they completed.
+
+    Never touched: tasks still queued/running, public works, an admin's own tasks, and anything created before
+    the policy started (`retention_since`, written by migration 0006) - existing data is kept.
+    """
+    if retention_hours <= 0:
+        return 0
+    async with sf() as s:
+        row = await s.get(AppSetting, "retention_since")
+        if row is None or not isinstance(row.value, str):
+            return 0  # no recorded start: delete nothing rather than risk old data
+        since = datetime.fromisoformat(row.value)
+        cutoff = datetime.now(UTC) - timedelta(hours=retention_hours)
+        ids = (
+            await s.scalars(
+                select(GenerationTask.id)
+                .outerjoin(User, User.id == GenerationTask.user_id)
+                .where(
+                    GenerationTask.status.in_(TERMINAL),
+                    GenerationTask.is_public.is_(False),
+                    GenerationTask.created_at >= since,
+                    func.coalesce(GenerationTask.completed_at, GenerationTask.created_at) < cutoff,
+                    or_(User.id.is_(None), User.role != "admin"),
+                )
+            )
+        ).all()
+    removed = 0
+    for task_id in ids:  # one transaction per task: a failure leaves the others untouched
+        try:
+            async with sf() as s:
+                task = await s.get(GenerationTask, task_id)
+                if task is not None and task.status in TERMINAL and not task.is_public:  # re-check: it may have changed
+                    await delete_task(s, storage, task)
+                    removed += 1
+        except Exception:  # noqa: BLE001
+            log.exception("retention: failed to delete task %s", task_id)
+    return removed
+
+
+async def run_retention(sf, storage, retention_hours: float) -> None:
+    try:
+        removed = await cleanup_expired_tasks(sf, storage, retention_hours)
+        if removed:
+            log.info("retention: deleted %d expired tasks", removed)
+    except Exception:  # noqa: BLE001
+        log.exception("retention failed")
+
+
+async def retention_loop(
+    sf, storage, retention_hours: float, interval_minutes: float = 15.0, initial_delay: float = 90.0
+) -> None:
+    await asyncio.sleep(initial_delay)  # let startup recovery finish first
+    while True:
+        await run_retention(sf, storage, retention_hours)
+        await asyncio.sleep(interval_minutes * 60)
+
+
 async def run_maintenance(sf, storage, older_than_hours: float) -> None:
     try:
         uploads = await cleanup_orphan_uploads(sf, storage, older_than_hours)
         files = await cleanup_orphan_files(sf, storage)
+        await cleanup_expired_sessions(sf)
         if uploads or files:
             log.info("maintenance: removed %d orphan uploads, %d orphan files", uploads, files)
     except Exception:  # noqa: BLE001

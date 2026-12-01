@@ -1,8 +1,7 @@
-"""Phase 4: backup/restore, static frontend, restart recovery, housekeeping, ComfyUI client."""
+"""Phase 4: static frontend, restart recovery, housekeeping, ComfyUI client."""
 import asyncio
 import os
 import sqlite3
-import tarfile
 import time
 from datetime import UTC, datetime, timedelta
 
@@ -11,16 +10,15 @@ import pytest
 from sqlalchemy import select
 
 from app import main as app_main
-from app.backup import BackupError, create_backup, prune, restore_backup
 from app.config import Settings
 from app.models import GenerationTask, UploadAsset
 from app.services.comfyui_client import ComfyUIClient, ComfyUIError, ComfyUIUnavailable
 from app.services.maintenance import cleanup_orphan_files, cleanup_orphan_uploads
-from tests.test_api import FakeComfy, finish, png_bytes, upload
+from tests.test_api import FakeComfy, finish, login, png_bytes, upload
 
 
 def make_settings(tmp_path, **kw) -> Settings:
-    return Settings(storage_dir=tmp_path / "storage", backup_dir=tmp_path / "backups", **kw)
+    return Settings(storage_dir=tmp_path / "storage", **kw)
 
 
 @pytest.fixture
@@ -35,68 +33,6 @@ async def run_app(settings):
 
 def client_for(app):
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t/api/v1")
-
-
-# ---------------------------------------------------------------- backup / restore
-async def test_backup_restore_roundtrip(tmp_path, fake_comfy):
-    settings = make_settings(tmp_path)
-    app, lifespan = await run_app(settings)
-    async with lifespan:
-        async with client_for(app) as c:
-            up = await upload(c)
-            tid = (await c.post("/generations", json={"upload_id": up["id"], "prompt": "keep me"})).json()["id"]
-            task = await finish(c, tid)
-            before = (await c.get(task["images"][0]["url"].removeprefix("/api/v1"))).content
-        archive = create_backup(settings)  # service still running: online backup
-    assert archive.exists() and not list(archive.parent.glob("*.part"))
-
-    # disaster: wipe data
-    import shutil
-
-    shutil.rmtree(settings.storage_dir)
-    app2, lifespan2 = await run_app(settings)
-    async with lifespan2:  # fresh empty DB
-        async with client_for(app2) as c:
-            assert (await c.get("/generations")).json()["total"] == 0
-    with pytest.raises(BackupError, match="--force"):
-        restore_backup(settings, archive)  # refuses to overwrite silently
-    restore_backup(settings, archive, force=True)
-
-    app3, lifespan3 = await run_app(settings)
-    async with lifespan3:
-        async with client_for(app3) as c:
-            page = (await c.get("/generations")).json()
-            assert page["total"] == 1 and page["items"][0]["prompt"] == "keep me"
-            img = page["items"][0]["images"][0]
-            assert (await c.get(img["url"].removeprefix("/api/v1"))).content == before
-
-
-def test_restore_rejects_path_traversal(tmp_path):
-    evil = tmp_path / "evil.tar"
-    with tarfile.open(evil, "w") as tar:
-        data = tmp_path / "x"
-        data.write_text("x")
-        tar.add(data, arcname="../escape.txt")
-    with pytest.raises(BackupError, match="不安全"):
-        restore_backup(make_settings(tmp_path / "t"), evil, force=True)
-
-
-def test_backup_prunes_old_archives(tmp_path):
-    for n in range(5):
-        (tmp_path / f"qis-backup-2026010{n}-000000.tar").write_text("x")
-    (tmp_path / "unrelated.tar").write_text("x")
-    removed = prune(tmp_path, keep=2)
-    assert len(removed) == 3
-    assert sorted(p.name for p in tmp_path.glob("qis-backup-*.tar")) == [
-        "qis-backup-20260103-000000.tar",
-        "qis-backup-20260104-000000.tar",
-    ]
-    assert (tmp_path / "unrelated.tar").exists()
-
-
-def test_backup_requires_existing_db(tmp_path):
-    with pytest.raises(BackupError):
-        create_backup(make_settings(tmp_path))
 
 
 # ---------------------------------------------------------------- frontend hosting
@@ -127,6 +63,7 @@ async def test_api_works_without_frontend_build(tmp_path, fake_comfy):
     app, lifespan = await run_app(make_settings(tmp_path, frontend_dist=tmp_path / "missing"))
     async with lifespan:
         async with client_for(app) as c:
+            await login(c)
             assert (await c.get("/health")).status_code == 200
 
 
@@ -137,6 +74,7 @@ async def test_tasks_resume_after_restart_without_resubmitting(tmp_path, fake_co
     async with lifespan:
         app.state.comfy.block.clear()  # ComfyUI keeps "running" forever
         async with client_for(app) as c:
+            await login(c)
             up = await upload(c)
             running = (await c.post("/generations", json={"upload_id": up["id"], "prompt": "running"})).json()["id"]
             queued = (await c.post("/generations", json={"upload_id": up["id"], "prompt": "queued"})).json()["id"]
@@ -152,6 +90,7 @@ async def test_tasks_resume_after_restart_without_resubmitting(tmp_path, fake_co
     app2, lifespan2 = await run_app(settings)
     async with lifespan2:
         async with client_for(app2) as c:
+            await login(c)
             r = await finish(c, running)
             q = await finish(c, queued)
             assert r["images"] and q["images"]
@@ -165,6 +104,7 @@ async def test_unsent_cancelling_task_is_cancelled_on_restart(tmp_path, fake_com
     app, lifespan = await run_app(settings)
     async with lifespan:
         async with client_for(app) as c:
+            await login(c)
             up = await upload(c)
             tid = (await c.post("/generations", json={"upload_id": up["id"], "prompt": "x"})).json()["id"]
             await finish(c, tid)
@@ -173,6 +113,7 @@ async def test_unsent_cancelling_task_is_cancelled_on_restart(tmp_path, fake_com
     app2, lifespan2 = await run_app(settings)
     async with lifespan2:
         async with client_for(app2) as c:
+            await login(c)
             assert (await c.get(f"/generations/{tid}")).json()["status"] == "cancelled"
 
 
@@ -183,6 +124,7 @@ async def test_orphan_cleanup(tmp_path, fake_comfy):
     async with lifespan:
         st, sf = app.state.storage, app.state.session_factory
         async with client_for(app) as c:
+            await login(c)
             used = await upload(c)
             await c.post("/generations", json={"upload_id": used["id"], "prompt": "x"})
             unused = await upload(c)  # uploaded but never used

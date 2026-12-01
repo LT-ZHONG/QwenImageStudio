@@ -4,37 +4,58 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_session
-from app.models import GenerationTask, UploadAsset
+from app.api.deps import (
+    SESSION_COOKIE,
+    client_hash_of,
+    current_actor,
+    current_user,
+    get_session,
+    guest_id_from,
+    origin_allowed,
+    user_from_token,
+)
+from app.models import GenerationTask, User
 from app.schemas import TERMINAL, GenerationCreate, GenerationOut, Page, QueueStatus, RetryRequest, VersionGroupOut, TaskStatus
+from app.services.access import Actor, get_owned_task, get_owned_upload
+from app.services.delete_task import delete_task
+from app.services.guests import GuestIdentity, GuestQuotaError
 from app.services.serializers import task_out
 from app.services.task_manager import QueueFullError
-from app.services.upload_refs import upload_in_use
 
 router = APIRouter(prefix="/generations", tags=["generations"])
 ws_router = APIRouter(tags=["realtime"])
 
 
-async def _get(s: AsyncSession, task_id: str) -> GenerationTask:
-    t = await s.get(GenerationTask, task_id)
-    if t is None:
-        raise HTTPException(404, "任务不存在")
-    return t
+async def _spawn(request: Request, s: AsyncSession, actor: Actor, req: GenerationCreate, upload_id: str) -> GenerationTask:
+    """Queue a task for whoever the actor is: a signed-in user, or a visitor spending their free creation."""
+    tasks = request.app.state.tasks
+    try:
+        if actor.user:
+            return await tasks.create(s, req, upload_id, user_id=actor.user.id)
+        if request.app.state.settings.guest_creations <= 0 or not actor.guest_id:
+            raise HTTPException(403, "请登录后使用")
+        guest = GuestIdentity(actor.guest_id, client_hash_of(request))
+        return await tasks.create(s, req, upload_id, guest=guest)
+    except QueueFullError as e:
+        raise HTTPException(429, str(e), headers={"Retry-After": "30"}) from e
+    except GuestQuotaError as e:
+        raise HTTPException(403, str(e)) from e
 
 
 @router.post("", response_model=GenerationOut, status_code=202)
 async def create_generation(
-    body: GenerationCreate, request: Request, s: AsyncSession = Depends(get_session)
+    body: GenerationCreate,
+    request: Request,
+    s: AsyncSession = Depends(get_session),
+    actor: Actor = Depends(current_actor),
 ) -> GenerationOut:
-    if await s.get(UploadAsset, body.upload_id) is None:
-        raise HTTPException(404, "upload_id 不存在")
-    if body.source_upload_id and await s.get(UploadAsset, body.source_upload_id) is None:
-        raise HTTPException(404, "source_upload_id 不存在")
-    try:
-        task = await request.app.state.tasks.create(s, body, body.upload_id)
-    except QueueFullError as e:
-        raise HTTPException(429, str(e), headers={"Retry-After": "30"}) from e
-    return task_out(task)
+    for field, uid in (("upload_id", body.upload_id), ("source_upload_id", body.source_upload_id)):
+        if uid:
+            try:
+                await get_owned_upload(s, uid, actor)
+            except HTTPException:
+                raise HTTPException(404, f"{field} 不存在") from None
+    return task_out(await _spawn(request, s, actor, body, body.upload_id))
 
 
 @router.get("", response_model=Page[GenerationOut])
@@ -45,8 +66,9 @@ async def list_generations(
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
     s: AsyncSession = Depends(get_session),
+    user: User = Depends(current_user),
 ) -> Page[GenerationOut]:
-    cond = []
+    cond = [GenerationTask.user_id == user.id]
     if source_id:
         cond.append(GenerationTask.source_id == source_id)
     if status:
@@ -69,23 +91,29 @@ async def list_groups(
     limit: int = Query(24, ge=1, le=100),
     offset: int = Query(0, ge=0),
     s: AsyncSession = Depends(get_session),
+    user: User = Depends(current_user),
 ) -> Page[VersionGroupOut]:
+    mine = GenerationTask.user_id == user.id
     cond = []
     if status:
         cond.append(GenerationTask.status == status)
     if q:
         cond.append(GenerationTask.prompt.contains(q, autoescape=True))
-    matching = select(GenerationTask.source_id).where(*cond) if cond else None
-    group = select(
-        GenerationTask.source_id, func.max(GenerationTask.created_at).label("last")
-    ).group_by(GenerationTask.source_id)
+    matching = select(GenerationTask.source_id).where(mine, *cond) if cond else None
+    group = (
+        select(GenerationTask.source_id, func.max(GenerationTask.created_at).label("last"))
+        .where(mine)
+        .group_by(GenerationTask.source_id)
+    )
     if matching is not None:
         group = group.where(GenerationTask.source_id.in_(matching))
     total = await s.scalar(select(func.count()).select_from(group.subquery()))
     page = (await s.execute(group.order_by(func.max(GenerationTask.created_at).desc()).limit(limit).offset(offset))).all()
     ids = [r[0] for r in page]
     tasks = (
-        (await s.scalars(select(GenerationTask).where(GenerationTask.source_id.in_(ids)).order_by(GenerationTask.created_at.desc())))
+        (await s.scalars(select(GenerationTask)
+                .where(mine, GenerationTask.source_id.in_(ids))
+                .order_by(GenerationTask.created_at.desc())))
         .unique()
         .all()
         if ids
@@ -114,6 +142,7 @@ async def list_groups(
 
 @router.get("/queue", response_model=QueueStatus)  # declared before /{task_id}
 async def queue_status(request: Request, s: AsyncSession = Depends(get_session)) -> QueueStatus:
+    """Aggregate numbers only, so it is open to anonymous visitors too (they need it on the create page)."""
     rows = dict(
         (await s.execute(
             select(GenerationTask.status, func.count())
@@ -129,43 +158,45 @@ async def queue_status(request: Request, s: AsyncSession = Depends(get_session))
 
 
 @router.get("/{task_id}", response_model=GenerationOut)
-async def get_generation(task_id: str, s: AsyncSession = Depends(get_session)) -> GenerationOut:
-    return task_out(await _get(s, task_id))
+async def get_generation(
+    task_id: str, s: AsyncSession = Depends(get_session), actor: Actor = Depends(current_actor)
+) -> GenerationOut:
+    return task_out(await get_owned_task(s, task_id, actor))
 
 
 @router.delete("/{task_id}", status_code=204)
-async def delete_generation(task_id: str, request: Request, s: AsyncSession = Depends(get_session)) -> None:
-    """Delete a finished task together with its result images (and its input if nothing else uses it)."""
-    task = await _get(s, task_id)
+async def delete_generation(
+    task_id: str, request: Request, s: AsyncSession = Depends(get_session), user: User = Depends(current_user)
+) -> None:
+    """Delete a finished task together with its result images (and its input if nothing else uses it).
+
+    Deleting a showcase case also takes it off the public page. Anonymous visitors can't delete: their
+    creation is public by design, and only an admin can take it down.
+    """
+    task = await get_owned_task(s, task_id, user)
     if task.status not in TERMINAL:
         raise HTTPException(409, "任务仍在进行中，请先取消")
-    storage = request.app.state.storage
-    keys = [k for img in task.images for k in (img.storage_key, img.thumbnail_key)]
-    candidates = {task.upload_id, task.source_id}
-    uploads = {u.id: u for u in (task.upload, task.source)}
-    await s.delete(task)  # cascades to ImageAsset rows
-    await s.flush()
-    for uid in candidates:  # an original is only removed once no version needs it any more
-        if not await upload_in_use(s, uid):
-            u = uploads[uid]
-            keys += [u.storage_key, storage.input_thumbnail_key(u.storage_key)]
-            await s.delete(u)
-    await s.commit()
-    storage.delete(*keys)  # files go only after the DB commit succeeded
+    await delete_task(s, request.app.state.storage, task)
 
 
 @router.post("/{task_id}/cancel", response_model=GenerationOut)
-async def cancel_generation(task_id: str, request: Request, s: AsyncSession = Depends(get_session)) -> GenerationOut:
-    await _get(s, task_id)
+async def cancel_generation(
+    task_id: str, request: Request, s: AsyncSession = Depends(get_session), actor: Actor = Depends(current_actor)
+) -> GenerationOut:
+    await get_owned_task(s, task_id, actor)
     task = await request.app.state.tasks.cancel(task_id)
     return task_out(task)
 
 
 @router.post("/{task_id}/retry", response_model=GenerationOut, status_code=202)
 async def retry_generation(
-    task_id: str, request: Request, body: RetryRequest | None = None, s: AsyncSession = Depends(get_session)
+    task_id: str,
+    request: Request,
+    body: RetryRequest | None = None,
+    s: AsyncSession = Depends(get_session),
+    actor: Actor = Depends(current_actor),
 ) -> GenerationOut:
-    old = await _get(s, task_id)
+    old = await get_owned_task(s, task_id, actor)
     if old.status not in TERMINAL:
         raise HTTPException(409, "任务仍在进行中")
     p = old.generation_params
@@ -181,25 +212,31 @@ async def retry_generation(
         denoise=p["denoise"],
         resolution=p["resolution"],
     )
-    try:
-        return task_out(await request.app.state.tasks.create(s, req, old.upload_id))
-    except QueueFullError as e:
-        raise HTTPException(429, str(e), headers={"Retry-After": "30"}) from e
+    return task_out(await _spawn(request, s, actor, req, old.upload_id))
 
 
 @ws_router.websocket("/ws/generations/{task_id}")
 async def ws_generation(ws: WebSocket, task_id: str) -> None:
     app = ws.app
-    await ws.accept()
-    q = app.state.hub.subscribe(task_id)  # subscribe first so no update is missed
+    # Browsers attach cookies to cross-site WebSockets, so check Origin as well as the session.
+    if not origin_allowed(ws.headers.get("origin"), ws.headers.get("host"), app.state.settings.cors_origins):
+        await ws.close(code=4403)
+        return
+    q = app.state.hub.subscribe(task_id)  # subscribe before the snapshot so no update is missed
     try:
         async with app.state.session_factory() as s:
-            task = await s.get(GenerationTask, task_id)
-            if task is None:
-                await ws.send_json({"type": "error", "detail": "任务不存在"})
-                await ws.close(code=4404)
-                return
-            snapshot = task_out(task).model_dump(mode="json")
+            user = await user_from_token(s, ws.cookies.get(SESSION_COOKIE))
+            actor = Actor(user=user) if user else Actor(guest_id=guest_id_from(ws.cookies))
+            task = await s.get(GenerationTask, task_id) if (actor.user or actor.guest_id) else None
+            snapshot = task_out(task).model_dump(mode="json") if task and actor.owns(task) else None
+        if not (actor.user or actor.guest_id):
+            await ws.close(code=4401)
+            return
+        await ws.accept()
+        if snapshot is None:  # same answer for "missing" and "not yours"
+            await ws.send_json({"type": "error", "detail": "任务不存在"})
+            await ws.close(code=4404)
+            return
         await ws.send_json({"type": "task", "task": snapshot})
         if snapshot["status"] in TERMINAL:
             await ws.close()

@@ -1,5 +1,5 @@
 from app.models import GenerationTask, ImageAsset, UploadAsset
-from app.schemas import GenerationOut, ImageAssetOut, UploadOut
+from app.schemas import GenerationOut, ImageAssetOut, PublicGenerationOut, PublicUploadOut, UploadOut
 
 API = "/api/v1"
 
@@ -24,3 +24,20 @@ def task_out(t: GenerationTask) -> GenerationOut:
     data["source"] = upload_out(t.source)
     data["images"] = [image_out(i) for i in t.images]
     return GenerationOut(**data)
+
+
+def public_out(t: GenerationTask) -> PublicGenerationOut:
+    """What anonymous visitors may see: no owner, no marked-up input copy, no original filename."""
+    src = upload_out(t.source)
+    return PublicGenerationOut(
+        id=t.id,
+        prompt=t.prompt,
+        negative_prompt=t.negative_prompt,
+        model=t.model,
+        generation_params=t.generation_params,
+        published_at=t.published_at,
+        source=PublicUploadOut(
+            id=src.id, width=src.width, height=src.height, url=src.url, thumbnail_url=src.thumbnail_url
+        ),
+        images=[image_out(i) for i in t.images],
+    )

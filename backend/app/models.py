@@ -1,7 +1,7 @@
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -15,6 +15,26 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    username: Mapped[str] = mapped_column(String(32), unique=True)  # stored lower-case
+    password_hash: Mapped[str] = mapped_column(String(255))
+    role: Mapped[str] = mapped_column(String(16), default="user")  # "user" | "admin"
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class UserSession(Base):
+    __tablename__ = "sessions"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)  # sha256 of the cookie token, never the token
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
 class UploadAsset(Base):
     __tablename__ = "upload_assets"
 
@@ -26,6 +46,10 @@ class UploadAsset(Base):
     width: Mapped[int] = mapped_column(Integer)
     height: Mapped[int] = mapped_column(Integer)
     comfy_filename: Mapped[str] = mapped_column(String(255))
+    # NULL only for rows that predate accounts; they are claimed by the first registered user.
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), index=True)
+    # Anonymous visitors are identified by the random id in their `qis_guest` cookie.
+    guest_id: Mapped[str | None] = mapped_column(String(32), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
@@ -34,6 +58,11 @@ class GenerationTask(Base):
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
     prompt_id: Mapped[str | None] = mapped_column(String(64), index=True)
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), index=True)
+    guest_id: Mapped[str | None] = mapped_column(String(32), index=True)
+    # Showcase flag: set by an admin on their own tasks, or automatically on a visitor's free creation.
+    is_public: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", index=True)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     upload_id: Mapped[str] = mapped_column(ForeignKey("upload_assets.id"))
     # The clean original this version was made from. Equals upload_id unless upload_id is a marked-up
     # copy (local repaint). All tasks sharing a source_id form one version history.
@@ -70,6 +99,19 @@ class ImageAsset(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     task: Mapped[GenerationTask] = relationship(back_populates="images")
+
+
+class GuestUsage(Base):
+    """Ledger of free anonymous generations. Deliberately NOT tied to the task row: deleting a task
+    (e.g. an admin takedown) must not hand the visitor another try."""
+
+    __tablename__ = "guest_usages"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    task_id: Mapped[str] = mapped_column(String(32), unique=True)
+    guest_id: Mapped[str] = mapped_column(String(32), index=True)  # the visitor's cookie
+    client_hash: Mapped[str] = mapped_column(String(64), index=True)  # salted hash of their IP
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
 class AppSetting(Base):
