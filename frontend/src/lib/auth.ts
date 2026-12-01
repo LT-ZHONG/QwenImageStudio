@@ -9,6 +9,15 @@ export function validateCredentials(username: string, password: string, confirm?
   return null
 }
 
+export function validateNewPassword(oldPw: string, newPw: string, confirm: string): string | null {
+  if (!oldPw) return '请输入当前密码'
+  if (newPw.length < 8) return '新密码至少 8 位'
+  if (newPw.length > 128) return '新密码最长 128 位'
+  if (newPw === oldPw) return '新密码不能与当前密码相同'
+  if (confirm !== newPw) return '两次输入的新密码不一致'
+  return null
+}
+
 /** Only follow in-app paths after login, never a URL someone smuggled into the query/state. */
 export function safeRedirect(from: unknown): string {
   return typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && !from.startsWith('/login') && !from.startsWith('/register')

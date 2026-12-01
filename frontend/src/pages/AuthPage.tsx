@@ -91,7 +91,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             </Link>
           ) : (
             <Link to="/register" state={loc.state} className="hover:text-foreground">
-              没有账号？注册
+              没有账号？去注册
             </Link>
           )}
           <Link to="/gallery" className="hover:text-foreground">

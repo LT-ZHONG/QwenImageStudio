@@ -236,6 +236,8 @@ export const api = {
   register: (username: string, password: string) =>
     request<User>('/auth/register', json('POST', { username, password })),
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
+  changePassword: (old_password: string, new_password: string) =>
+    request<void>('/auth/password', json('POST', { old_password, new_password })),
 
   listPublic: (params: { limit?: number; offset?: number; q?: string } = {}) =>
     request<Page<PublicGeneration>>(`/public/generations?${qs(params)}`),

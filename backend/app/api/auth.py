@@ -3,12 +3,12 @@ import logging
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import SESSION_COOKIE, get_session, optional_user
+from app.api.deps import SESSION_COOKIE, current_user, get_session, optional_user
 from app.models import AppSetting, GenerationTask, UploadAsset, User, UserSession
-from app.schemas import Credentials, UserOut
+from app.schemas import Credentials, PasswordChange, UserOut
 from app.services.security import (
     DUMMY_HASH,
     RateLimiter,
@@ -124,6 +124,31 @@ async def logout(request: Request, response: Response, s: AsyncSession = Depends
         await s.delete(row)
         await s.commit()
     response.delete_cookie(SESSION_COOKIE, path="/")
+
+
+@router.post("/password", status_code=204)
+async def change_password(
+    body: PasswordChange,
+    request: Request,
+    s: AsyncSession = Depends(get_session),
+    user: User = Depends(current_user),
+) -> None:
+    """Change the signed-in user's password. Every OTHER login of this account is signed out."""
+    # Shares the login limiter: this endpoint must not become a way to guess the password without being throttled.
+    key, failures = f"{_ip(request)}|{user.username}", request.app.state.limiters["login"]
+    if failures.blocked(key):
+        raise HTTPException(429, "尝试次数过多，请 15 分钟后再试", headers={"Retry-After": "900"})
+    if not await asyncio.to_thread(verify_password, body.old_password, user.password_hash):
+        failures.hit(key)
+        raise HTTPException(403, "当前密码不正确")
+    if body.new_password == body.old_password:
+        raise HTTPException(422, "新密码不能与当前密码相同")
+    failures.reset(key)
+    user.password_hash = await asyncio.to_thread(hash_password, body.new_password)
+    keep = token_id(request.cookies.get(SESSION_COOKIE, ""))
+    await s.execute(delete(UserSession).where(UserSession.user_id == user.id, UserSession.id != keep))
+    await s.commit()
+    log.info("user %r changed their password", user.username)
 
 
 @router.get("/me", response_model=UserOut | None)

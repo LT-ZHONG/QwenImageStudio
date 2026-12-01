@@ -285,3 +285,44 @@ async def test_case_without_a_result_image_is_not_shown(ctx):
         assert (await a.delete(f"/assets/{t['images'][0]['id']}")).status_code == 204
         assert (await anon.get("/public/generations")).json()["total"] == 0
         assert (await anon.get(f"/public/generations/{t['id']}")).status_code == 404
+
+
+# ---------------------------------------------------------------- change password
+async def test_change_password_signs_out_other_devices_but_not_this_one(ctx):
+    c, app = ctx  # alice, signed in on "laptop"
+    async with new_client(app) as phone:
+        await login(phone, "alice")
+        assert (await phone.get("/auth/me")).json() is not None
+
+        r = await c.post("/auth/password", json={"old_password": "correct horse", "new_password": "a brand new one"})
+        assert r.status_code == 204
+        assert (await c.get("/auth/me")).json() is not None  # the device that changed it stays signed in
+        assert (await phone.get("/auth/me")).json() is None  # every other login is gone
+
+    async with new_client(app) as x:
+        old = await x.post("/auth/login", json={"username": "alice", "password": "correct horse"})
+        assert old.status_code == 401
+        new = await x.post("/auth/login", json={"username": "alice", "password": "a brand new one"})
+        assert new.status_code == 200
+
+
+async def test_change_password_needs_the_current_password_and_is_throttled(ctx):
+    c, _ = ctx
+    bad = {"old_password": "not the one", "new_password": "a brand new one"}
+    r = await c.post("/auth/password", json=bad)
+    assert r.status_code == 403 and "当前密码" in r.json()["detail"]
+    for _ in range(7):
+        await c.post("/auth/password", json=bad)
+    good = {"old_password": "correct horse", "new_password": "a brand new one"}
+    assert (await c.post("/auth/password", json=good)).status_code == 429  # guessing is capped like login
+    assert (await c.get("/auth/me")).json() is not None
+
+
+async def test_change_password_validation_and_login_required(ctx):
+    c, app = ctx
+    same = {"old_password": "correct horse", "new_password": "correct horse"}
+    assert (await c.post("/auth/password", json=same)).status_code == 422
+    short = {"old_password": "correct horse", "new_password": "short"}
+    assert (await c.post("/auth/password", json=short)).status_code == 422
+    async with new_client(app) as anon:
+        assert (await anon.post("/auth/password", json=same)).status_code == 401

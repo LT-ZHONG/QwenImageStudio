@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { safeRedirect, validateCredentials } from './auth'
+import { safeRedirect, validateCredentials, validateNewPassword } from './auth'
+
+describe('validateNewPassword', () => {
+  it('accepts a valid change', () => expect(validateNewPassword('old-password', 'new-password', 'new-password')).toBeNull())
+  it('rejects the usual mistakes', () => {
+    expect(validateNewPassword('', 'new-password', 'new-password')).toMatch(/当前密码/)
+    expect(validateNewPassword('old-password', 'short', 'short')).toMatch(/8/)
+    expect(validateNewPassword('old-password', 'x'.repeat(129), 'x'.repeat(129))).toMatch(/128/)
+    expect(validateNewPassword('same-password', 'same-password', 'same-password')).toMatch(/相同/)
+    expect(validateNewPassword('old-password', 'new-password', 'other-password')).toMatch(/不一致/)
+  })
+})
 
 describe('validateCredentials', () => {
   it('accepts a normal pair', () => expect(validateCredentials('alice_1', 'longenough')).toBeNull())
