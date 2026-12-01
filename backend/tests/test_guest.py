@@ -187,7 +187,7 @@ def test_visitor_websocket_only_for_their_own_task(tmp_path, monkeypatch):
 
     monkeypatch.setattr(app_main, "ComfyUIClient", FakeComfy)
     app = app_main.create_app(Settings(storage_dir=tmp_path / "s"))
-    with TestClient(app, base_url="http://t") as a, TestClient(app, base_url="http://t") as b:
+    with TestClient(app, base_url="https://t") as a, TestClient(app, base_url="https://t") as b:
         up = a.post("/api/v1/uploads", files={"file": ("a.png", png_bytes(), "image/png")}).json()
         tid = a.post("/api/v1/generations", json={"upload_id": up["id"], "prompt": "x"}).json()["id"]
         url = f"/api/v1/ws/generations/{tid}"

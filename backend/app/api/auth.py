@@ -50,7 +50,7 @@ async def _start_session(request: Request, response: Response, s: AsyncSession, 
         max_age=400 * 86400,
         httponly=True,
         samesite="lax",
-        secure=cfg.cookie_secure,
+        secure=True,  # the site is only ever served over HTTPS
         path="/",
     )
 

@@ -250,7 +250,7 @@ def test_websocket_requires_login_ownership_and_same_origin(tmp_path, monkeypatc
 
     monkeypatch.setattr(app_main, "ComfyUIClient", FakeComfy)
     app = app_main.create_app(Settings(storage_dir=tmp_path / "s"))
-    with TestClient(app, base_url="http://t") as a, TestClient(app, base_url="http://t") as b:
+    with TestClient(app, base_url="https://t") as a, TestClient(app, base_url="https://t") as b:
         cred = {"password": "correct horse"}
         a.post("/api/v1/auth/register", json={"username": "alice", **cred})
         b.post("/api/v1/auth/register", json={"username": "bob", **cred})
@@ -263,7 +263,7 @@ def test_websocket_requires_login_ownership_and_same_origin(tmp_path, monkeypatc
 
         with a.websocket_connect(url, **cookie(a)) as ws:  # owner: gets the task snapshot
             assert ws.receive_json()["type"] == "task"
-        anon = TestClient(app, base_url="http://t")
+        anon = TestClient(app, base_url="https://t")
         with pytest.raises(WebSocketDisconnect) as e:
             with anon.websocket_connect(url):
                 pass

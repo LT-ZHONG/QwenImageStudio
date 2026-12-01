@@ -32,7 +32,7 @@ async def run_app(settings):
 
 
 def client_for(app):
-    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t/api/v1")
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://t/api/v1")
 
 
 # ---------------------------------------------------------------- frontend hosting
@@ -46,7 +46,7 @@ async def test_serves_spa_and_keeps_api_404s_as_json(tmp_path, fake_comfy):
     secret.write_text("secret")
     app, lifespan = await run_app(make_settings(tmp_path, frontend_dist=dist))
     async with lifespan:
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://t") as c:
             assert (await c.get("/")).text == "<html>app</html>"
             r = await c.get("/history")  # client-side route
             assert r.text == "<html>app</html>" and r.headers["cache-control"] == "no-cache"

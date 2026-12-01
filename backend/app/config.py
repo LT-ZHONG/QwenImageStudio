@@ -17,7 +17,6 @@ class Settings(BaseSettings):
     allow_registration: bool = True  # kill switch for open sign-up
     guest_creations: int = 1  # free generations per anonymous visitor (by cookie or IP); results are published. 0 = off
     guest_uploads_per_hour: int = 8  # per IP, so visitors can't fill the disk with unused uploads
-    cookie_secure: bool = False  # set true when served over HTTPS
     max_upload_bytes: int = 20 * 1024 * 1024
     max_image_edge: int = 4096
     min_image_edge: int = 64

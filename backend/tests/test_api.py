@@ -60,7 +60,7 @@ async def login(c, name="alice", password="correct horse") -> dict:
 
 
 def new_client(app) -> httpx.AsyncClient:
-    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t/api/v1")
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://t/api/v1")
 
 
 @pytest.fixture
@@ -69,7 +69,7 @@ async def ctx(tmp_path, monkeypatch):
     app = app_main.create_app(Settings(storage_dir=tmp_path / "storage"))
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://t/api/v1") as c:
+        async with httpx.AsyncClient(transport=transport, base_url="https://t/api/v1") as c:
             await login(c)  # the first account is the admin
             yield c, app
 
@@ -170,7 +170,7 @@ async def test_queue_limit_returns_429_and_frees_up(tmp_path, monkeypatch):
     app = app_main.create_app(Settings(storage_dir=tmp_path / "storage", max_active_tasks=2))
     async with app.router.lifespan_context(app):
         app.state.comfy.block.clear()
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t/api/v1") as c:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://t/api/v1") as c:
             await login(c)
             up = await upload(c)
             body = {"upload_id": up["id"], "prompt": "x"}

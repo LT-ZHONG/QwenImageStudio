@@ -73,7 +73,7 @@ def ensure_guest(request: Request, response: Response, actor: Actor) -> Actor:
         max_age=365 * 86400,
         httponly=True,
         samesite="lax",
-        secure=request.app.state.settings.cookie_secure,
+        secure=True,  # the site is only ever served over HTTPS
         path="/",
     )
     return Actor(guest_id=gid)

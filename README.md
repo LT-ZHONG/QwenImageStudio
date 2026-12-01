@@ -52,7 +52,7 @@ deploy/smoke.sh                   # 部署后检查
 升级：`git pull && sudo deploy/install.sh && sudo systemctl restart qwen-image-studio`（数据库迁移在启动时自动执行）。
 
 > ComfyUI 需自行启动，服务不依赖它：ComfyUI 离线时界面显示「未连接」，上线后自动恢复。
-> 默认只监听 `127.0.0.1`。如需开放到局域网/公网，设置 `QIS_HOST=0.0.0.0`，并务必放在 HTTPS 反向代理之后、设置 `QIS_COOKIE_SECURE=true`；
+> 默认只监听 `127.0.0.1`。如需开放到局域网/公网，设置 `QIS_HOST=0.0.0.0`，并务必放在 HTTPS 反向代理之后（登录 Cookie 带 `Secure` 标记，只能经 HTTPS 使用）；
 > 登录限流按客户端 IP 计，代理需正确传递真实 IP。
 
 ### 用户与公开作品
@@ -102,7 +102,6 @@ deploy/smoke.sh                   # 部署后检查
 | `QIS_GUEST_UPLOADS_PER_HOUR` | `8` | 同一 IP 每小时可上传的访客图片数 |
 | `QIS_MAX_ACTIVE_PER_USER` | `3` | 单个用户同时排队+运行的任务上限 |
 | `QIS_ALLOW_REGISTRATION` | `true` | 是否开放注册 |
-| `QIS_COOKIE_SECURE` | `false` | HTTPS 部署时设为 `true` |
 | `QIS_ORPHAN_UPLOAD_HOURS` | `24` | 未被任何任务使用的上传图片的保留时间 |
 | `QIS_LOG_LEVEL` | `INFO` | 日志级别 |
 
