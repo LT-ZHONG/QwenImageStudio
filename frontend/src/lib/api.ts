@@ -232,12 +232,12 @@ export const api = {
 
   listPublic: (params: { limit?: number; offset?: number; q?: string } = {}) =>
     request<Page<PublicGeneration>>(`/public/generations?${qs(params)}`),
+  getPublic: (id: string) => request<PublicGeneration>(`/public/generations/${encodeURIComponent(id)}`),
   setPublic: (id: string, is_public: boolean) =>
     request<Generation>(`/admin/generations/${id}/public`, json('PUT', { is_public })),
   /** admin moderation: delete a public case (and its files) */
   takedown: (id: string) => request<void>(`/admin/generations/${id}`, { method: 'DELETE' }),
 
-  health: () => request<{ status: string; version: string }>('/health'),
   comfyStatus: () => request<ComfyStatus>('/comfyui/status'),
   models: () => request<ModelsInfo>('/models'),
 

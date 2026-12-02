@@ -1,9 +1,28 @@
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, Download, ImageUp, Wand2, type LucideIcon } from 'lucide-react'
-import { buttonVariants } from '@/components/ui/button'
+import { ArrowRight, Download, Image as ImageIcon, ImageUp, Package, Palette, PenLine, Share2, Wand2, type LucideIcon } from 'lucide-react'
 import { useMe } from '@/hooks/useAuth'
-import { api } from '@/lib/api'
+import { api, type PublicGeneration } from '@/lib/api'
+import { SCENES, type Scene } from '@/lib/scenes'
+import { useApp } from '@/store/app'
+
+function SectionTitle({ children }: { children: string }) {
+  return (
+    <div className="flex flex-col items-center gap-3">
+      <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{children}</h2>
+      <span className="h-1 w-12 rounded-full bg-primary" />
+    </div>
+  )
+}
+
+const SCENE_ICONS: Record<string, LucideIcon> = {
+  edit: ImageIcon,
+  blog: PenLine,
+  social: Share2,
+  concept: Palette,
+  mockup: Package,
+}
 
 const STEPS: { icon: LucideIcon; title: string; desc: string }[] = [
   { icon: ImageUp, title: '上传图片', desc: '选择一张要编辑的图片，可在图上涂抹标记要修改的区域。' },
@@ -14,72 +33,131 @@ const STEPS: { icon: LucideIcon; title: string; desc: string }[] = [
 /** Landing page for visitors; signed-in users go straight to the creation page. */
 export default function HomePage() {
   const { data: me } = useMe()
+  const navigate = useNavigate()
   const showcase = useQuery({
     queryKey: ['public', 'home'],
     queryFn: () => api.listPublic({ limit: 6 }),
     enabled: !me,
   })
+  const share = async (c: PublicGeneration) => {
+    const url = `${window.location.origin}/gallery?id=${encodeURIComponent(c.id)}`
+    try {
+      if (navigator.share) await navigator.share({ title: 'Qwen Image Studio 作品', text: c.prompt, url })
+      else {
+        await navigator.clipboard.writeText(url)
+        toast.success('已复制作品图片链接')
+      }
+    } catch {
+      // user dismissed the share sheet, or the browser blocked the clipboard
+    }
+  }
+  const pickScene = (sc: Scene) => {
+    useApp.getState().setDraft({ prompt: sc.prompt })
+    toast.success(`已填入「${sc.label}」提示词模板，请上传图片并补全“……”`)
+    navigate('/create')
+  }
   if (me) return <Navigate to="/create" replace />
   const items = showcase.data?.items ?? []
 
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex max-w-5xl flex-col gap-14 px-4 py-10 lg:py-16">
-        <section className="flex flex-col items-center gap-5 text-center">
-          <h1 className="text-3xl font-bold tracking-tight sm:text-5xl">用一句话编辑你的图片</h1>
-          <p className="max-w-xl text-muted-foreground">
-            Qwen Image Studio 基于 Qwen Image 的 AI 图片编辑工具：上传图片，描述修改，几十秒得到结果，并可与原图逐像素对比。
+        <section className="flex flex-col items-center gap-6 text-center">
+          <h1 className="text-3xl font-bold tracking-tight sm:text-5xl">开始你的下一次创作</h1>
+          <p className="max-w-2xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg sm:leading-8">
+            Qwen Image Studio 是一款面向博主、营销人员、设计师、修图人员和小型团队的免费 AI 图片编辑工具，可用于快速制作视觉草稿。
           </p>
           <div className="flex flex-wrap justify-center gap-3">
-            <Link to="/create" className={buttonVariants({ size: 'lg' })}>
-              开始创作 <ArrowRight />
-            </Link>
-            <Link to="/register" className={buttonVariants({ size: 'lg', variant: 'outline' })}>
-              注册账号
+            <Link
+              to="/create"
+              className="group relative isolate inline-flex h-16 items-center justify-center gap-2.5 rounded-full bg-gradient-to-r from-violet-600 via-indigo-500 to-sky-500 px-12 text-xl font-semibold text-white shadow-lg shadow-indigo-500/30 ring-1 ring-white/20 transition-all duration-300 outline-none hover:-translate-y-0.5 hover:shadow-xl hover:shadow-indigo-500/50 focus-visible:ring-4 focus-visible:ring-indigo-400/50 active:translate-y-0 active:scale-[0.98]"
+            >
+              <span
+                aria-hidden
+                className="absolute -inset-1 -z-10 rounded-full bg-gradient-to-r from-violet-500 via-indigo-400 to-sky-400 opacity-40 blur-xl transition-opacity duration-300 group-hover:opacity-70"
+              />
+              <span aria-hidden className="absolute inset-0 -z-10 overflow-hidden rounded-full">
+                <span className="absolute inset-y-0 -left-1/3 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/30 to-transparent transition-transform duration-700 ease-out motion-safe:group-hover:translate-x-[400%]" />
+              </span>
+              <Wand2 className="size-6" />
+              免费开始创作
+              <ArrowRight className="size-6 transition-transform duration-300 group-hover:translate-x-1" />
             </Link>
           </div>
-          <p className="text-sm text-muted-foreground">
-            已有账号？<Link to="/login" className="underline underline-offset-4">登录</Link>
-          </p>
+        </section>
+
+        <section className="flex flex-col items-center gap-5 text-center">
+          <SectionTitle>适用场景</SectionTitle>
+          <ul className="grid w-full max-w-4xl grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {SCENES.map((sc) => {
+              const Icon = SCENE_ICONS[sc.key]
+              return (
+                <li key={sc.key} className="flex">
+                  <button
+                    type="button"
+                    onClick={() => pickScene(sc)}
+                    className="group flex w-full flex-col items-center gap-2 rounded-xl border bg-card px-3 py-5 text-sm transition-all hover:-translate-y-0.5 hover:border-primary hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                  >
+                    <Icon className="size-6 text-primary" />
+                    <span className="font-medium">{sc.label}</span>
+                    <span className="text-xs text-muted-foreground">{sc.hint}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
         </section>
 
         {items.length > 0 && (
-          <section className="flex flex-col gap-4">
-            <div className="flex items-end justify-between">
-              <h2 className="text-xl font-semibold">作品展示</h2>
-              <Link to="/gallery" className="text-sm text-muted-foreground hover:text-foreground">
-                查看全部 →
-              </Link>
-            </div>
+          <section className="flex flex-col gap-4 text-center">
+            <SectionTitle>作品展示</SectionTitle>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {items.map((c) => (
-                <Link key={c.id} to="/gallery" className="group overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-md">
-                  <div className="relative aspect-square bg-muted/40">
-                    <img src={c.images[0].thumbnail_url} alt="生成结果" loading="lazy" className="size-full object-cover" />
-                    <img
-                      src={c.source.thumbnail_url}
-                      alt="原图"
-                      loading="lazy"
-                      className="absolute bottom-2 left-2 size-14 rounded-lg border-2 border-white object-cover shadow"
-                    />
-                  </div>
-                  <p className="line-clamp-2 p-3 text-sm">{c.prompt}</p>
-                </Link>
+                <div key={c.id} className="group relative overflow-hidden rounded-xl transition-shadow duration-300 hover:shadow-xl">
+                  <Link to={`/gallery?id=${encodeURIComponent(c.id)}`} className="block">
+                    <div className="relative aspect-square overflow-hidden rounded-xl">
+                      <img
+                        src={c.images[0].thumbnail_url}
+                        alt="生成结果"
+                        loading="lazy"
+                        className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                      <img
+                        src={c.source.thumbnail_url}
+                        alt="原图"
+                        loading="lazy"
+                        className="absolute bottom-2 left-2 size-14 rounded-lg border-2 border-white object-cover shadow transition-transform duration-300 group-hover:scale-110"
+                      />
+                    </div>
+                    <p className="line-clamp-2 p-3 text-sm transition-colors group-hover:text-primary">{c.prompt}</p>
+                  </Link>
+                  <button
+                    type="button"
+                    title="分享作品"
+                    aria-label="分享作品"
+                    onClick={() => share(c)}
+                    className="absolute top-2 right-2 flex size-9 items-center justify-center rounded-full bg-black/40 text-white opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-black/60"
+                  >
+                    <Share2 className="size-4" />
+                  </button>
+                </div>
               ))}
             </div>
+            <Link to="/gallery" className="text-sm text-muted-foreground hover:text-foreground">
+              查看全部 →
+            </Link>
           </section>
         )}
 
-        <section className="flex flex-col gap-4">
-          <h2 className="text-xl font-semibold">三步完成</h2>
-          <div className="grid gap-4 sm:grid-cols-3">
+        <section className="flex flex-col gap-4 text-center">
+          <SectionTitle>三步完成</SectionTitle>
+          <div className="grid gap-8 rounded-2xl border p-6 text-left sm:grid-cols-3 sm:p-8">
             {STEPS.map(({ icon: Icon, title, desc }, i) => (
-              <div key={title} className="rounded-xl border bg-card p-5">
-                <Icon className="mb-3 size-6 text-primary" />
-                <h3 className="font-medium">
-                  {i + 1}. {title}
-                </h3>
-                <p className="mt-1 text-sm text-muted-foreground">{desc}</p>
+              <div key={title}>
+                <div className="font-mono text-3xl font-bold text-muted-foreground">{String(i + 1).padStart(2, '0')}</div>
+                <Icon className="mt-4 size-6" />
+                <h3 className="mt-3 text-lg font-medium">{title}</h3>
+                <p className="mt-2 text-sm text-muted-foreground">{desc}</p>
               </div>
             ))}
           </div>
@@ -88,9 +166,10 @@ export default function HomePage() {
         <section className="rounded-xl border bg-muted/40 p-5 text-sm text-muted-foreground">
           <h2 className="mb-2 font-medium text-foreground">使用须知</h2>
           <ul className="list-disc space-y-1 pl-5">
-            <li>未登录也可以直接创作，但作品（原图、提示词、结果）会自动公开展示，且无法自行删除。</li>
-            <li>注册登录后拥有私有的创作历史；已完成的私有任务和图片会在 24 小时后自动永久删除。</li>
-            <li>公开内容未经人工审核，请勿上传涉及他人隐私或违规的图片。</li>
+            <li>未登录用户也可以直接创作，但作品（原图、提示词、结果）会自动公开展示。</li>
+            <li>已登录用户可享受私有的创作历史。</li>
+            <li>提示词、任务记录和生成图片将在 24 小时后被永久删除，请及时下载作品，勿提交机密或敏感信息。</li>
+            <li>公开作品未经人工审核，请勿上传涉及他人隐私或违规的图片。</li>
           </ul>
         </section>
       </div>

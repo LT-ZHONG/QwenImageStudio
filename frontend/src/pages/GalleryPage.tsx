@@ -1,6 +1,6 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2, Search, Sparkles, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { PublicDetail } from '@/components/gallery/PublicDetail'
@@ -21,7 +21,15 @@ export default function GalleryPage() {
   const { data: me } = useMe()
   const [search, setSearch] = useState('')
   const q = useDebounce(search.trim())
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [params, setParams] = useSearchParams()
+  const selectedId = params.get('id')
+  /** The selected work lives in the URL (?id=…), so a link can open it directly. */
+  const select = (id: string | null) => {
+    const next = new URLSearchParams(params)
+    if (id) next.set('id', id)
+    else next.delete('id')
+    setParams(next, { replace: !id })
+  }
 
   const list = useInfiniteQuery({
     queryKey: ['public', q],
@@ -30,7 +38,22 @@ export default function GalleryPage() {
     getNextPageParam: (last) => (last.offset + last.items.length < last.total ? last.offset + last.items.length : undefined),
   })
   const items = list.data?.pages.flatMap((p) => p.items) ?? []
-  const selected = items.find((c) => c.id === selectedId) ?? null
+  const listed = items.find((c) => c.id === selectedId) ?? null
+  // deep link (?id=…): the work may be past the first page, so fetch it on its own
+  const detail = useQuery({
+    queryKey: ['public', 'detail', selectedId],
+    queryFn: () => api.getPublic(selectedId!),
+    enabled: !!selectedId && !listed,
+    retry: false,
+  })
+  const selected = listed ?? detail.data ?? null
+  const gone = !!selectedId && detail.isError
+  useEffect(() => {
+    if (!gone) return
+    toast.error('作品不存在或已下架')
+    select(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gone])
 
   const use = (c: PublicGeneration) => {
     useApp.getState().reuseParams(c) // the draft is stored locally; visitors can create too (once)
@@ -48,7 +71,7 @@ export default function GalleryPage() {
     mutationFn: (c: PublicGeneration) => api.setPublic(c.id, false),
     onSuccess: () => {
       toast.success('已下架')
-      setSelectedId(null)
+      select(null)
       refresh()
     },
     onError: (e: Error) => toast.error(e.message),
@@ -58,7 +81,7 @@ export default function GalleryPage() {
     onSuccess: () => {
       toast.success('已删除')
       setRemoving(null)
-      setSelectedId(null)
+      select(null)
       refresh()
     },
     onError: (e: Error) => toast.error(e.message),
@@ -101,7 +124,7 @@ export default function GalleryPage() {
             {items.map((c) => (
               <button
                 key={c.id}
-                onClick={() => setSelectedId(c.id)}
+                onClick={() => select(c.id)}
                 className="group overflow-hidden rounded-xl border bg-card text-left transition-shadow hover:shadow-md"
               >
                 <div className="relative aspect-square bg-muted/40">
@@ -127,7 +150,7 @@ export default function GalleryPage() {
 
       <PublicDetail
         item={selected}
-        onClose={() => setSelectedId(null)}
+        onClose={() => select(null)}
         onUse={use}
         onUnpublish={isAdmin && !unpublish.isPending ? (c) => unpublish.mutate(c) : undefined}
         onRemove={isAdmin ? (c) => setRemoving(c) : undefined}
