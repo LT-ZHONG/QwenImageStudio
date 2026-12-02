@@ -162,15 +162,6 @@ export interface QueueStatus {
   limit: number
 }
 
-/** How much of the free anonymous creation this visitor has left. */
-export interface GuestQuota {
-  /** false: anonymous creation is switched off on this server */
-  enabled: boolean
-  limit: number
-  used: number
-  exhausted: boolean
-}
-
 export class ApiError extends Error {
   status: number
   constructor(status: number, message: string) {
@@ -245,7 +236,6 @@ export const api = {
     request<Generation>(`/admin/generations/${id}/public`, json('PUT', { is_public })),
   /** admin moderation: delete a public case (and its files) */
   takedown: (id: string) => request<void>(`/admin/generations/${id}`, { method: 'DELETE' }),
-  guestQuota: () => request<GuestQuota>('/guest/quota'),
 
   health: () => request<{ status: string; version: string }>('/health'),
   comfyStatus: () => request<ComfyStatus>('/comfyui/status'),

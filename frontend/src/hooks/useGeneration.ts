@@ -41,7 +41,6 @@ export function useGeneration(taskId: string | null) {
           if (isTerminal(msg.task.status)) {
             qc.invalidateQueries({ queryKey: ['generations'] })
             qc.invalidateQueries({ queryKey: ['public'] }) // a visitor's finished creation is published
-            qc.invalidateQueries({ queryKey: ['guest-quota'] }) // a failed one gives the free try back
           }
         }
       }
