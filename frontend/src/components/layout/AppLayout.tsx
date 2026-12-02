@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { History, LogIn, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, Wand2 } from 'lucide-react'
+import { History, Home, LogIn, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, Wand2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useLogout, useMe } from '@/hooks/useAuth'
@@ -10,8 +10,9 @@ import { cn } from '@/lib/utils'
 import { useApp } from '@/store/app'
 
 const GALLERY = { to: '/gallery', label: '公开作品', icon: Sparkles }
-const CREATE = { to: '/', label: '图片创作', icon: Wand2 }
-const GUEST_NAV = [CREATE, GALLERY]
+const HOME = { to: '/', label: '首页', icon: Home }
+const CREATE = { to: '/create', label: '图片创作', icon: Wand2 }
+const GUEST_NAV = [HOME, CREATE, GALLERY]
 const PRIVATE_NAV = [
   CREATE,
   { to: '/history', label: '创作历史', icon: History },

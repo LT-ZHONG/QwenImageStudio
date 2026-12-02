@@ -11,6 +11,7 @@ import { useSyncServerSettings } from '@/hooks/useServerSettings'
 import AuthPage from '@/pages/AuthPage'
 import CreatePage from '@/pages/CreatePage'
 import GalleryPage from '@/pages/GalleryPage'
+import HomePage from '@/pages/HomePage'
 import HistoryPage from '@/pages/HistoryPage'
 import SettingsPage from '@/pages/SettingsPage'
 
@@ -38,7 +39,8 @@ function Shell() {
             <Route path="register" element={<AuthPage mode="register" />} />
             <Route element={<AppLayout />}>
               {/* open to visitors too: they get one free creation, which is then published */}
-              <Route index element={<CreatePage />} />
+              <Route index element={<HomePage />} />
+              <Route path="create" element={<CreatePage />} />
               <Route path="gallery" element={<GalleryPage />} />
               <Route path="history" element={<RequireAuth><HistoryPage /></RequireAuth>} />
               <Route path="settings" element={<RequireAuth><SettingsPage /></RequireAuth>} />

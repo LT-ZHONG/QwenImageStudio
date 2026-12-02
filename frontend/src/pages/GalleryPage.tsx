@@ -35,7 +35,7 @@ export default function GalleryPage() {
   const use = (c: PublicGeneration) => {
     useApp.getState().reuseParams(c) // the draft is stored locally; visitors can create too (once)
     toast.success('提示词已填入创作页，请上传你的图片')
-    navigate('/')
+    navigate('/create')
   }
 
   const isAdmin = me?.role === 'admin'

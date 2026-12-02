@@ -96,7 +96,7 @@ export default function HistoryPage() {
       st.setMarkedUpload(t.upload_id, t.source_id, colors)
     }
     toast.success('参数已填入创作页')
-    navigate('/')
+    navigate('/create')
   }
 
   const filtered = !!q || !!status
@@ -162,7 +162,7 @@ export default function HistoryPage() {
           <History className="size-10" />
           <p className="text-lg font-medium text-foreground">{filtered ? '没有符合条件的记录' : '还没有创作记录'}</p>
           {!filtered && (
-            <Button className="mt-2" onClick={() => navigate('/')}>
+            <Button className="mt-2" onClick={() => navigate('/create')}>
               去创作
             </Button>
           )}
