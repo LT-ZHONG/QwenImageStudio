@@ -42,6 +42,10 @@ def mount_frontend(app: FastAPI, dist: Path) -> bool:
         candidate = (dist / path).resolve()
         if path and candidate.is_file() and candidate.is_relative_to(dist):
             return FileResponse(candidate)
+        if "." in path.rsplit("/", 1)[-1]:
+            # a missing file (.json, .php, .env …), not a client-side route: scanning bots must get a 404,
+            # and search engines must not read the home page as a soft 404
+            raise HTTPException(404, "Not Found")
         # client-side routes: decide the head tags here, because crawlers do not run JavaScript
         html = await seo.render(template, request)
         return HTMLResponse(html, headers={"Cache-Control": "no-cache"})

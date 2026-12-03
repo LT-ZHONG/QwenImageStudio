@@ -97,6 +97,17 @@ async def test_static_files_and_api_still_work(site):
     assert (await c.get("/api/v1/nope")).status_code == 404
 
 
+async def test_missing_files_are_404_not_the_home_page(site):
+    """Scanning bots probe .json/.php names, and search engines must not see a soft 404 page."""
+    c, _ = site
+    for path in ("/google-credentials.json", "/google-key.json", "/wp-login.php", "/.env", "/missing.png"):
+        assert (await c.get(path)).status_code == 404, path
+    # real client-side routes still get the app
+    for path in ("/", "/gallery", "/history", "/settings"):
+        r = await c.get(path)
+        assert r.status_code == 200 and "<title>" in r.text, path
+
+
 def test_the_real_template_keeps_the_seo_markers():
     """The backend replaces whatever is between the markers; losing them silently disables all of this."""
     html = (BACKEND_DIR.parent / "frontend" / "index.html").read_text(encoding="utf-8")
