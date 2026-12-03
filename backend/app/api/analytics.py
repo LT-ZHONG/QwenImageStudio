@@ -22,10 +22,11 @@ _BOT = re.compile(r"bot|spider|crawl|slurp|headless|preview|monitor|curl|python-
 
 
 class EventIn(BaseModel):
-    name: Literal["page_view", "cta_click"]
+    name: Literal["page_view", "cta_click", "scene_click"]
     visitor_id: str = Field(pattern=r"^[0-9a-f]{32}$")
     path: str = Field(default="/", max_length=128)
     referrer: str = Field(default="", max_length=128)
+    detail: str = Field(default="", max_length=32, pattern=r"^[a-z0-9_-]*$")
 
 
 @router.post("/events", status_code=204)
@@ -40,7 +41,7 @@ async def record_event(
         raise HTTPException(429, "请求过于频繁")
     limiter.hit(ip)
     path = body.path if body.path.startswith("/") else "/"
-    s.add(AnalyticsEvent(name=body.name, visitor_id=body.visitor_id, path=path, referrer=body.referrer.lower()))
+    s.add(AnalyticsEvent(name=body.name, visitor_id=body.visitor_id, path=path, referrer=body.referrer.lower(), detail=body.detail))
     await s.commit()
     return Response(status_code=204)
 
@@ -59,12 +60,22 @@ class Totals(BaseModel):
     page_views: int
     cta_visitors: int  # distinct people who clicked the button
     cta_clicks: int
+    scene_visitors: int  # ... who clicked a scene card
+    scene_clicks: int
+    start_visitors: int  # ... who clicked the button or a scene card: everyone who headed for the creation page
+
+
+class SceneStats(BaseModel):
+    scene: str
+    visitors: int
+    clicks: int
 
 
 class AnalyticsOut(BaseModel):
     days: int
     totals: Totals
     daily: list[DayStats]
+    scenes: list[SceneStats]
     top_referrers: list[tuple[str, int]]
 
 
@@ -86,7 +97,7 @@ async def analytics_summary(
 
     E = AnalyticsEvent
     day = func.date(E.created_at, shift)
-    pv, cta = E.name == "page_view", E.name == "cta_click"
+    pv, cta, scene = E.name == "page_view", E.name == "cta_click", E.name == "scene_click"
 
     rows = await s.execute(
         select(
@@ -113,10 +124,19 @@ async def analytics_summary(
                 func.count().filter(pv),
                 _distinct(E.visitor_id).filter(cta),
                 func.count().filter(cta),
+                _distinct(E.visitor_id).filter(scene),
+                func.count().filter(scene),
+                _distinct(E.visitor_id).filter(cta | scene),
             ).where(E.created_at >= since)
         )
     ).one()
 
+    scenes = await s.execute(
+        select(E.detail, _distinct(E.visitor_id), func.count())
+        .where(E.created_at >= since, scene, E.detail != "")
+        .group_by(E.detail)
+        .order_by(func.count().desc())
+    )
     refs = await s.execute(
         select(E.referrer, _distinct(E.visitor_id))
         .where(E.created_at >= since, pv, E.referrer != "")
@@ -126,7 +146,11 @@ async def analytics_summary(
     )
     return AnalyticsOut(
         days=days,
-        totals=Totals(visitors=t[0], home_visitors=t[1], page_views=t[2], cta_visitors=t[3], cta_clicks=t[4]),
+        totals=Totals(
+            visitors=t[0], home_visitors=t[1], page_views=t[2], cta_visitors=t[3], cta_clicks=t[4],
+            scene_visitors=t[5], scene_clicks=t[6], start_visitors=t[7],
+        ),
         daily=daily,
+        scenes=[SceneStats(scene=k, visitors=v, clicks=c) for k, v, c in scenes],
         top_referrers=[(r, n) for r, n in refs],
     )

@@ -114,8 +114,9 @@ class AnalyticsEvent(Base):
     __tablename__ = "analytics_events"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    name: Mapped[str] = mapped_column(String(32))  # "page_view" | "cta_click"
+    name: Mapped[str] = mapped_column(String(32))  # "page_view" | "cta_click" | "scene_click"
     visitor_id: Mapped[str] = mapped_column(String(32))
     path: Mapped[str] = mapped_column(String(128), default="/")
     referrer: Mapped[str] = mapped_column(String(128), default="")  # host only, "" = direct / same site
+    detail: Mapped[str] = mapped_column(String(32), default="")  # scene_click: which scene card
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)

@@ -9,10 +9,10 @@ from tests.test_api import ctx, login, new_client  # noqa: F401
 V1, V2 = "a" * 32, "b" * 32
 
 
-async def send(c, name, vid, path="/", referrer="", ua="Mozilla/5.0"):
+async def send(c, name, vid, path="/", referrer="", ua="Mozilla/5.0", detail=""):
     return await c.post(
         "/analytics/events",
-        json={"name": name, "visitor_id": vid, "path": path, "referrer": referrer},
+        json={"name": name, "visitor_id": vid, "path": path, "referrer": referrer, "detail": detail},
         headers={"user-agent": ua},
     )
 
@@ -32,7 +32,10 @@ async def test_counts_distinct_visitors_and_cta_clicks(ctx):
     r = await admin.get("/admin/analytics", params={"days": 7})
     assert r.status_code == 200, r.text
     t = r.json()["totals"]
-    assert t == {"visitors": 2, "home_visitors": 1, "page_views": 3, "cta_visitors": 1, "cta_clicks": 2}
+    assert t == {
+        "visitors": 2, "home_visitors": 1, "page_views": 3, "cta_visitors": 1, "cta_clicks": 2,
+        "scene_visitors": 0, "scene_clicks": 0, "start_visitors": 1,
+    }
     assert len(r.json()["daily"]) == 7 and r.json()["daily"][-1]["cta_clicks"] == 2
     assert r.json()["top_referrers"] == [["news.example.com", 1]]
 
@@ -82,3 +85,24 @@ async def test_old_events_are_pruned(ctx):
     assert (await admin.get("/admin/analytics", params={"days": 30})).json()["totals"]["visitors"] == 0
     assert await cleanup_old_analytics(sf, 365) == 1
     assert await cleanup_old_analytics(sf, 0) == 0  # 0 = keep forever
+
+
+async def test_scene_clicks_are_counted_apart_from_the_button(ctx):
+    admin, app = ctx
+    async with new_client(app) as v:
+        await send(v, "page_view", V1)
+        await send(v, "cta_click", V1)  # V1 used the button and a scene: still one person heading to /create
+        await send(v, "scene_click", V1, detail="blog")
+        await send(v, "scene_click", V1, detail="blog")
+        await send(v, "page_view", V2)
+        await send(v, "scene_click", V2, detail="blog")
+        await send(v, "scene_click", V2, detail="mockup")
+        assert (await send(v, "scene_click", V2, detail="Bad Key!")).status_code == 422
+
+    r = (await admin.get("/admin/analytics")).json()
+    t = r["totals"]
+    assert (t["cta_visitors"], t["scene_visitors"], t["scene_clicks"], t["start_visitors"]) == (1, 2, 4, 2)
+    assert r["scenes"] == [
+        {"scene": "blog", "visitors": 2, "clicks": 3},
+        {"scene": "mockup", "visitors": 1, "clicks": 1},
+    ]
