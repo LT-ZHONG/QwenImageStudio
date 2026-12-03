@@ -85,6 +85,15 @@ deploy/smoke.sh                   # 部署后检查
 - 反向代理场景下，请确保 uvicorn 能拿到真实客户端 IP（部署脚本已带 `--proxy-headers`，并需代理正确设置 `X-Forwarded-For`），否则所有访客会被当作同一个 IP，共用上传限流。
 - 访客在第一个管理员注册之前创作的内容不会被管理员「认领」，仍归访客、仍是公开作品。
 
+#### SEO 与分享预览
+
+搜索爬虫和社交平台的链接预览（微信、Slack、Telegram 等）都不会执行 JavaScript，所以 `<head>` 里的标签由后端按路由生成：标题、描述、canonical、`og:*` 和 `twitter:*`。
+
+- 模板是 `frontend/index.html` 里 `<!--seo:start-->` 与 `<!--seo:end-->` 之间的那一段。**这两个标记必须保留**，去掉后后端就无法替换，分享预览会退回静态默认值（`backend/tests/test_seo.py` 里有测试守着）。
+- 首页用默认文案；`/gallery?id=<任务 id>` 会用该作品自己的提示词和结果图作为标题与分享图；`/login`、`/register`、`/history`、`/settings` 标记为 `noindex`。
+- 分享图是 `frontend/public/og-cover.png`（1200×630），构建时随 `public/` 一起复制到 `dist/`。
+- `/robots.txt` 与 `/sitemap.xml` 由后端动态生成，站点地址取自请求的 Host，所以放在反向代理后也能拿到正确域名（代理需传递 `Host` 与 `X-Forwarded-*`，部署脚本已带 `--proxy-headers`）。sitemap 最多列出 5000 条公开作品。
+
 ### 配置
 
 在 `backend/.env` 中覆盖（见 `backend/.env.example`），修改后 `systemctl restart qwen-image-studio`：
