@@ -53,6 +53,7 @@ export default function HomePage() {
     }
   }
   const pickScene = (sc: Scene) => {
+    track('scene_click', '/', '', sc.key)
     useApp.getState().setDraft({ prompt: sc.prompt })
     toast.success(`已填入「${sc.label}」提示词模板，请上传图片并补全“……”`)
     navigate('/create')

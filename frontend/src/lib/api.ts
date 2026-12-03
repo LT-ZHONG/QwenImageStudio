@@ -61,8 +61,18 @@ export interface PublicUpload {
 
 export interface AnalyticsSummary {
   days: number
-  totals: { visitors: number; home_visitors: number; page_views: number; cta_visitors: number; cta_clicks: number }
+  totals: {
+    visitors: number
+    home_visitors: number
+    page_views: number
+    cta_visitors: number
+    cta_clicks: number
+    scene_visitors: number
+    scene_clicks: number
+    start_visitors: number
+  }
   daily: { date: string; visitors: number; page_views: number; cta_visitors: number; cta_clicks: number }[]
+  scenes: { scene: string; visitors: number; clicks: number }[]
   top_referrers: [string, number][]
 }
 

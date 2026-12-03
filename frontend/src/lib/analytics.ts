@@ -1,5 +1,5 @@
 /** First-party anonymous stats: a random id kept in localStorage, no cookies, nothing personal. */
-export type AnalyticsEvent = 'page_view' | 'cta_click'
+export type AnalyticsEvent = 'page_view' | 'cta_click' | 'scene_click'
 
 const KEY = 'qis_vid'
 
@@ -30,14 +30,14 @@ export function referrerHost(): string {
 }
 
 /** Fire and forget: analytics must never break or slow the page. */
-export function track(name: AnalyticsEvent, path: string = location.pathname, referrer = ''): void {
+export function track(name: AnalyticsEvent, path: string = location.pathname, referrer = '', detail = ''): void {
   if (!enabled()) return
   const visitor_id = getVisitorId()
   if (!visitor_id) return
   fetch('/api/v1/analytics/events', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, visitor_id, path: path.slice(0, 128), referrer: referrer.slice(0, 128) }),
+    body: JSON.stringify({ name, visitor_id, path: path.slice(0, 128), referrer: referrer.slice(0, 128), detail }),
     keepalive: true, // survives the navigation that a button click triggers
   }).catch(() => {})
 }

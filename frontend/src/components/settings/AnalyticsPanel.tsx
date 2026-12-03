@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { api } from '@/lib/api'
+import { SCENES } from '@/lib/scenes'
 import { cn } from '@/lib/utils'
 
 const RANGES = [7, 30, 90]
@@ -21,7 +22,8 @@ export function AnalyticsPanel() {
   const [days, setDays] = useState(7)
   const q = useQuery({ queryKey: ['analytics', days], queryFn: () => api.analytics(days) })
   const t = q.data?.totals
-  const rate = t && t.home_visitors > 0 ? `${((t.cta_visitors / t.home_visitors) * 100).toFixed(1)}%` : '—'
+  const rate = t && t.home_visitors > 0 ? `${((t.start_visitors / t.home_visitors) * 100).toFixed(1)}%` : '—'
+  const sceneLabel = (key: string) => SCENES.find((s) => s.key === key)?.label ?? key
 
   return (
     <div className="space-y-4">
@@ -46,11 +48,12 @@ export function AnalyticsPanel() {
         <p className="text-sm text-destructive">加载失败：{(q.error as Error | null)?.message}</p>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Stat label="访问人数" value={t.visitors} hint={`浏览 ${t.page_views} 次`} />
             <Stat label="首页访问人数" value={t.home_visitors} />
             <Stat label="点击「开始创作」" value={t.cta_visitors} hint={`共点击 ${t.cta_clicks} 次`} />
-            <Stat label="首页点击转化率" value={rate} hint="点击人数 ÷ 首页访问人数" />
+            <Stat label="点击适用场景" value={t.scene_visitors} hint={`共点击 ${t.scene_clicks} 次`} />
+            <Stat label="进入创作页转化率" value={rate} hint={`按钮或场景点击人数 ${t.start_visitors} ÷ 首页访问人数`} />
           </div>
 
           <div className="overflow-x-auto rounded-xl border">
@@ -77,6 +80,22 @@ export function AnalyticsPanel() {
               </tbody>
             </table>
           </div>
+
+          {q.data.scenes.length > 0 && (
+            <div className="space-y-1 text-sm">
+              <div className="text-muted-foreground">场景点击排行（人数 / 次数）</div>
+              <ul className="space-y-0.5">
+                {q.data.scenes.map((s) => (
+                  <li key={s.scene} className="flex justify-between gap-4">
+                    <span className="truncate">{sceneLabel(s.scene)}</span>
+                    <span className="tabular-nums">
+                      {s.visitors} / {s.clicks}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {q.data.top_referrers.length > 0 && (
             <div className="space-y-1 text-sm">
