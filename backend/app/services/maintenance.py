@@ -8,7 +8,7 @@ from pathlib import Path
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.models import AppSetting, GenerationTask, ImageAsset, UploadAsset, User, UserSession
+from app.models import AnalyticsEvent, AppSetting, GenerationTask, ImageAsset, UploadAsset, User, UserSession
 from app.schemas import TERMINAL
 from app.services.delete_task import delete_task
 from app.services.storage import Storage
@@ -57,6 +57,17 @@ async def cleanup_orphan_files(sf: async_sessionmaker[AsyncSession], storage: St
 async def cleanup_expired_sessions(sf: async_sessionmaker[AsyncSession]) -> int:
     async with sf() as s:
         res = await s.execute(delete(UserSession).where(UserSession.expires_at < datetime.now(UTC)))
+        await s.commit()
+        return res.rowcount or 0
+
+
+async def cleanup_old_analytics(sf: async_sessionmaker[AsyncSession], retention_days: int) -> int:
+    if retention_days <= 0:
+        return 0
+    async with sf() as s:
+        res = await s.execute(
+            delete(AnalyticsEvent).where(AnalyticsEvent.created_at < datetime.now(UTC) - timedelta(days=retention_days))
+        )
         await s.commit()
         return res.rowcount or 0
 
@@ -119,11 +130,12 @@ async def retention_loop(
         await asyncio.sleep(interval_minutes * 60)
 
 
-async def run_maintenance(sf, storage, older_than_hours: float) -> None:
+async def run_maintenance(sf, storage, older_than_hours: float, analytics_retention_days: int = 0) -> None:
     try:
         uploads = await cleanup_orphan_uploads(sf, storage, older_than_hours)
         files = await cleanup_orphan_files(sf, storage)
         await cleanup_expired_sessions(sf)
+        await cleanup_old_analytics(sf, analytics_retention_days)
         if uploads or files:
             log.info("maintenance: removed %d orphan uploads, %d orphan files", uploads, files)
     except Exception:  # noqa: BLE001
@@ -131,9 +143,10 @@ async def run_maintenance(sf, storage, older_than_hours: float) -> None:
 
 
 async def maintenance_loop(
-    sf, storage, older_than_hours: float, interval_hours: float, initial_delay: float = 60.0
+    sf, storage, older_than_hours: float, interval_hours: float, initial_delay: float = 60.0,
+    analytics_retention_days: int = 0,
 ) -> None:
     await asyncio.sleep(initial_delay)  # don't compete with startup recovery
     while True:
-        await run_maintenance(sf, storage, older_than_hours)
+        await run_maintenance(sf, storage, older_than_hours, analytics_retention_days)
         await asyncio.sleep(interval_hours * 3600)

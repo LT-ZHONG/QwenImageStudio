@@ -106,3 +106,16 @@ class AppSetting(Base):
 
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     value: Mapped[dict | list | str | int | float | bool | None] = mapped_column(JSON)
+
+
+class AnalyticsEvent(Base):
+    """One anonymous product-analytics event. `visitor_id` is a random id the browser made up: no IP, no UA, no account."""
+
+    __tablename__ = "analytics_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(32))  # "page_view" | "cta_click"
+    visitor_id: Mapped[str] = mapped_column(String(32))
+    path: Mapped[str] = mapped_column(String(128), default="/")
+    referrer: Mapped[str] = mapped_column(String(128), default="")  # host only, "" = direct / same site
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)

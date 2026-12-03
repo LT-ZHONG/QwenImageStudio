@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     orphan_upload_hours: float = 24.0  # uploads never used by a task are removed after this long
     retention_hours: float = 24.0  # finished private tasks + images are deleted this long after completion; 0 = keep forever
     maintenance_interval_hours: float = 6.0
+    analytics_retention_days: int = 365  # anonymous analytics events older than this are dropped; 0 = keep forever
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
     @property
