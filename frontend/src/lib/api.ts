@@ -59,6 +59,13 @@ export interface PublicUpload {
   thumbnail_url: string
 }
 
+export interface AnalyticsSummary {
+  days: number
+  totals: { visitors: number; home_visitors: number; page_views: number; cta_visitors: number; cta_clicks: number }
+  daily: { date: string; visitors: number; page_views: number; cta_visitors: number; cta_clicks: number }[]
+  top_referrers: [string, number][]
+}
+
 export interface PublicGeneration {
   id: string
   prompt: string
@@ -232,6 +239,8 @@ export const api = {
 
   listPublic: (params: { limit?: number; offset?: number; q?: string } = {}) =>
     request<Page<PublicGeneration>>(`/public/generations?${qs(params)}`),
+  analytics: (days: number) =>
+    request<AnalyticsSummary>(`/admin/analytics?${qs({ days, tz_offset: -new Date().getTimezoneOffset() })}`),
   getPublic: (id: string) => request<PublicGeneration>(`/public/generations/${encodeURIComponent(id)}`),
   setPublic: (id: string, is_public: boolean) =>
     request<Generation>(`/admin/generations/${id}/public`, json('PUT', { is_public })),

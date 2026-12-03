@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { PageViewTracker } from '@/components/layout/PageViewTracker'
 import { RequireAuth } from '@/components/layout/RequireAuth'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -34,6 +35,7 @@ function Shell() {
   return (
     <TooltipProvider>
         <BrowserRouter>
+          <PageViewTracker />
           <Routes>
             <Route path="login" element={<AuthPage mode="login" />} />
             <Route path="register" element={<AuthPage mode="register" />} />

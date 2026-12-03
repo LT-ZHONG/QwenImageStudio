@@ -1,5 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { AnalyticsPanel } from '@/components/settings/AnalyticsPanel'
 import { ChangePassword } from '@/components/settings/ChangePassword'
+import { useMe } from '@/hooks/useAuth'
 import { api } from '@/lib/api'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -15,6 +17,7 @@ export default function SettingsPage() {
   const theme = useApp((s) => s.theme)
   const setTheme = useApp((s) => s.setTheme)
   const qc = useQueryClient()
+  const isAdmin = useMe().data?.role === 'admin'
 
   const save = useMutation({
     mutationFn: api.updateSettings,
@@ -32,6 +35,13 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-8 p-6">
       <h1 className="text-xl font-semibold">设置</h1>
+
+      {isAdmin && (
+        <section className="space-y-3">
+          <h2 className="font-medium">访问统计</h2>
+          <AnalyticsPanel />
+        </section>
+      )}
 
       <section className="space-y-3">
         <h2 className="font-medium">默认主题</h2>

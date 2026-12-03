@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, Download, Image as ImageIcon, ImageUp, Package, Palette, PenLine, Share2, Wand2, type LucideIcon } from 'lucide-react'
 import { useMe } from '@/hooks/useAuth'
 import { api, type PublicGeneration } from '@/lib/api'
+import { track } from '@/lib/analytics'
 import { SCENES, type Scene } from '@/lib/scenes'
 import { useApp } from '@/store/app'
 
@@ -70,6 +71,7 @@ export default function HomePage() {
           <div className="flex flex-wrap justify-center gap-3">
             <Link
               to="/create"
+              onClick={() => track('cta_click', '/')}
               className="group relative isolate inline-flex h-16 items-center justify-center gap-2.5 rounded-full bg-gradient-to-r from-violet-600 via-indigo-500 to-sky-500 px-12 text-xl font-semibold text-white shadow-lg shadow-indigo-500/30 ring-1 ring-white/20 transition-all duration-300 outline-none hover:-translate-y-0.5 hover:shadow-xl hover:shadow-indigo-500/50 focus-visible:ring-4 focus-visible:ring-indigo-400/50 active:translate-y-0 active:scale-[0.98]"
             >
               <span
@@ -169,6 +171,7 @@ export default function HomePage() {
             <li>未登录用户也可以直接创作，但作品（原图、提示词、结果）会自动公开展示。</li>
             <li>已登录用户可享受私有的创作历史。</li>
             <li>提示词、任务记录和生成图片将在 24 小时后被永久删除，请及时下载作品，勿提交机密或敏感信息。</li>
+            <li>本站使用匿名访问统计（随机生成的访客标识，不含 IP、账号等个人信息）来改进服务，浏览器开启「请勿跟踪」时不统计。</li>
             <li>公开作品未经人工审核，请勿上传涉及他人隐私或违规的图片。</li>
           </ul>
         </section>
