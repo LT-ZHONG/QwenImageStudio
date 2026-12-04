@@ -117,6 +117,17 @@ async def test_upload_validation(ctx):
     assert (await c.post("/uploads", files={"file": ("a.gif", gif.getvalue(), "image/gif")})).status_code == 415
 
 
+async def test_upload_accepts_iphone_mpo_jpeg(ctx):
+    """iPhone JPEGs carry extra pictures (depth/gain map); Pillow reports them as MPO, not JPEG."""
+    c, _ = ctx
+    a, b = Image.new("RGB", (128, 96), (10, 120, 200)), Image.new("RGB", (128, 96), (200, 120, 10))
+    buf = io.BytesIO()
+    a.save(buf, "MPO", save_all=True, append_images=[b])
+    r = await c.post("/uploads", files={"file": ("IMG_0001.JPG", buf.getvalue(), "image/jpeg")})
+    assert r.status_code == 201, r.text
+    assert r.json()["mime_type"] == "image/jpeg"
+
+
 async def test_search_filter_and_delete(ctx):
     c, app = ctx
     up = await upload(c)

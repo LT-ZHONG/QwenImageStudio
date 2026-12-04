@@ -53,6 +53,8 @@ async def create_upload(
             fmt, (w, h) = img.format, img.size
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
         raise HTTPException(400, "无法识别的图片文件") from None
+    if fmt == "MPO":  # iPhone/multi-picture JPEGs: Pillow reports MPO, but the bytes are a normal JPEG
+        fmt = "JPEG"
     if fmt not in FORMAT_EXT:
         raise HTTPException(415, "仅支持 PNG、JPG、JPEG、WEBP")
     if max(w, h) > cfg.max_image_edge or min(w, h) < cfg.min_image_edge:
