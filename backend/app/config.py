@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     max_active_per_user: int = 3  # same, per user, so one account cannot fill the whole queue
     allow_registration: bool = True  # kill switch for open sign-up
     allow_guest_creation: bool = True  # anonymous visitors may create; their results are published automatically
+    guest_max_resolution: int = 1536  # visitors cannot pick the 2K option (a 4 MP render costs far more VRAM)
     guest_uploads_per_hour: int = 8  # per IP, so visitors can't fill the disk with unused uploads
     max_upload_bytes: int = 20 * 1024 * 1024
     max_image_edge: int = 4096

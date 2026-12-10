@@ -188,3 +188,38 @@ def test_visitor_websocket_only_for_their_own_task(tmp_path, monkeypatch):
         b.post("/api/v1/uploads", files={"file": ("a.png", png_bytes(), "image/png")})  # b becomes a visitor too
         with b.websocket_connect(url, headers={"Cookie": f"qis_guest={b.cookies.get('qis_guest')}"}) as ws:
             assert ws.receive_json()["type"] == "error"  # not theirs
+
+
+# ---------------------------------------------------------------- the 2K option is for accounts only
+async def test_visitors_cannot_use_the_2k_option(ctx):
+    """A 4 MP render is much heavier on the shared GPU, so the largest resolution stays behind the login."""
+    _, app = ctx
+    async with visitor(app) as v:
+        up = await upload(v)
+        r = await v.post("/generations", json={"upload_id": up["id"], "prompt": "big", "resolution": 2048})
+        assert r.status_code == 403 and "登录" in r.json()["detail"]
+        # the ceiling the visitor's UI reads never offers it either
+        assert (await v.get("/models")).json()["params"]["resolution"]["max"] == 1536
+        # everything up to the cap still works
+        r = await v.post("/generations", json={"upload_id": up["id"], "prompt": "ok", "resolution": 1536})
+        assert r.status_code == 202
+        assert (await finish(v, r.json()["id"]))["generation_params"]["resolution"] == 1536
+
+
+async def test_the_guest_cap_is_configurable(ctx):
+    _, app = ctx
+    app.state.settings.guest_max_resolution = 2048
+    async with visitor(app) as v:
+        up = await upload(v)
+        r = await v.post("/generations", json={"upload_id": up["id"], "prompt": "big", "resolution": 2048})
+        assert r.status_code == 202
+
+
+async def test_signed_in_users_may_use_the_2k_option(ctx):
+    c, _ = ctx
+    assert (await c.get("/models")).json()["params"]["resolution"]["max"] == 2048
+    up = await upload(c)
+    r = await c.post("/generations", json={"upload_id": up["id"], "prompt": "big", "resolution": 2048})
+    assert r.status_code == 202
+    t = await finish(c, r.json()["id"])
+    assert t["generation_params"]["resolution"] == 2048

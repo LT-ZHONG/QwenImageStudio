@@ -30,8 +30,12 @@ async def _spawn(request: Request, s: AsyncSession, actor: Actor, req: Generatio
     try:
         if actor.user:
             return await tasks.create(s, req, upload_id, user_id=actor.user.id)
-        if not request.app.state.settings.allow_guest_creation or not actor.guest_id:
+        settings = request.app.state.settings
+        if not settings.allow_guest_creation or not actor.guest_id:
             raise HTTPException(403, "请登录后使用")
+        if req.resolution > settings.guest_max_resolution:
+            # 4 MP renders are much heavier on the shared GPU, so the largest option is for accounts only
+            raise HTTPException(403, "2K 画质仅登录用户可用，请登录后再试")
         return await tasks.create(s, req, upload_id, guest_id=actor.guest_id)
     except QueueFullError as e:
         raise HTTPException(429, str(e), headers={"Retry-After": "30"}) from e

@@ -1,6 +1,8 @@
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 
+from app.api.deps import current_actor
 from app.schemas import ComfyStatusOut, HealthOut, ModelsOut
+from app.services.access import Actor
 from app.services.comfyui_client import ComfyUIError
 
 router = APIRouter(tags=["system"])
@@ -24,11 +26,18 @@ async def comfy_status(request: Request) -> ComfyStatusOut:
 
 
 @router.get("/models", response_model=ModelsOut)
-async def models(request: Request) -> ModelsOut:
+async def models(request: Request, actor: Actor = Depends(current_actor)) -> ModelsOut:
     wm = request.app.state.workflows
     params = {
         name: {k: v for k, v in spec.items() if k in ("default", "min", "max", "step")}
         for name, spec in wm.mapping["params"].items()
         if name in ("resolution", "steps", "cfg", "denoise", "seed")
     }
+    if not actor.user and "resolution" in params:
+        # visitors get a lower ceiling here so the UI never offers what the API would reject
+        cap = request.app.state.settings.guest_max_resolution
+        res = params["resolution"]
+        res["max"] = min(res["max"], cap)
+        if isinstance(res.get("default"), int):
+            res["default"] = min(res["default"], res["max"])
     return ModelsOut(model=wm.model, files=wm.model_files(), params=params)
