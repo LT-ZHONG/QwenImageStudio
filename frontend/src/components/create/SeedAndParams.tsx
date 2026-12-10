@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { ChevronDown, Dices, History, RotateCcw } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
@@ -6,12 +7,26 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Slider } from '@/components/ui/slider'
+import { Switch } from '@/components/ui/switch'
+import { useMe } from '@/hooks/useAuth'
 import { useServerSettings } from '@/hooks/useServerSettings'
 import { api, type ParamSpec } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useApp } from '@/store/app'
 
 const RESOLUTION_PRESETS = [512, 768, 1024, 1280, 1536, 2048]
+/** The Resolution value the “2K” switch selects (output is ~4 MP). */
+export const HQ_RESOLUTION = 2048
+const FALLBACK_RESOLUTION = 1024
+
+/**
+ * How the 2K switch behaves for this viewer: visitors see it locked (a 4 MP render is far heavier on
+ * the shared GPU), and it disappears entirely when the workflow's ceiling is below 2K.
+ */
+export function hqSwitchState(cap: number | undefined, isGuest: boolean): 'locked' | 'hidden' | 'available' {
+  if (isGuest) return 'locked'
+  return cap !== undefined && cap < HQ_RESOLUTION ? 'hidden' : 'available'
+}
 
 export function useModels() {
   return useQuery({ queryKey: ['models'], queryFn: api.models, staleTime: Infinity })
@@ -75,6 +90,43 @@ export function SeedControl({ disabled, lastSeed }: { disabled?: boolean; lastSe
           </>
         )}
       </div>
+    </div>
+  )
+}
+
+export function HqSwitch({ disabled }: { disabled?: boolean }) {
+  const resolution = useApp((s) => s.resolution)
+  const setDraft = useApp((s) => s.setDraft)
+  const defaultRes = useServerSettings().data?.default_params.resolution
+  const cap = useModels().data?.params.resolution.max
+  const isGuest = !useMe().data
+  const on = resolution === HQ_RESOLUTION
+  // switching off returns to the server default (or 1024 if that is itself 2K)
+  const off = defaultRes && defaultRes !== HQ_RESOLUTION ? defaultRes : FALLBACK_RESOLUTION
+  // 4 MP renders are heavy on the shared GPU, so the option is closed to visitors
+  const locked = hqSwitchState(cap, isGuest) === 'locked'
+
+  // a saved draft from a signed-in session must not keep 2K after logging out
+  useEffect(() => {
+    if (locked && on) setDraft({ resolution: off })
+  }, [locked, on, off, setDraft])
+
+  if (hqSwitchState(cap, isGuest) === 'hidden') return null // the workflow has no 2K option
+
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div className="space-y-0.5">
+        <Label htmlFor="hq-switch">开启 2K 画质</Label>
+        <p className="text-xs text-muted-foreground">
+          {locked ? '登录后可用' : '耗时会更久'}
+        </p>
+      </div>
+      <Switch
+        id="hq-switch"
+        checked={on && !locked}
+        disabled={disabled || locked}
+        onCheckedChange={(v) => setDraft({ resolution: v ? HQ_RESOLUTION : off })}
+      />
     </div>
   )
 }

@@ -50,4 +50,11 @@ describe('replaceSessionCache', () => {
     expect(qc.getQueryData(['models'])).toBeDefined()
     expect(qc.getQueryData(ME_KEY)).toEqual(alice)
   })
+
+  it('refetches models: the resolution ceiling depends on who asks (2K is login-only)', () => {
+    const qc = new QueryClient()
+    qc.setQueryData(['models'], { params: { resolution: { max: 1536 } } }) // what the visitor was served
+    replaceSessionCache(qc, alice)
+    expect(qc.getQueryState(['models'])?.isInvalidated).toBe(true)
+  })
 })

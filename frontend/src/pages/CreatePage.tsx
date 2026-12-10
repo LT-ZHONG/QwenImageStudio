@@ -6,7 +6,7 @@ import { GuestNotice } from '@/components/create/GuestNotice'
 import { ImageUploader } from '@/components/create/ImageUploader'
 import { PromptEditor } from '@/components/create/PromptEditor'
 import { ResultPanel } from '@/components/create/ResultPanel'
-import { AdvancedParams, SeedControl, useModels } from '@/components/create/SeedAndParams'
+import { AdvancedParams, HqSwitch, SeedControl, useModels } from '@/components/create/SeedAndParams'
 import { validateDraft } from '@/components/create/validate'
 import { QueueNotice } from '@/components/create/QueueNotice'
 import { Button } from '@/components/ui/button'
@@ -74,8 +74,9 @@ export default function CreatePage() {
         <ImageUploader disabled={busy} />
         <PromptEditor disabled={busy} canBrowseHistory={!isGuest} />
         <SeedControl disabled={busy} lastSeed={task?.generation_params.seed} />
+        <HqSwitch disabled={busy} />
         <AdvancedParams disabled={busy} />
-        <div className="sticky bottom-0 -mx-1 space-y-2 bg-background/90 px-1 pt-2 pb-1 backdrop-blur">
+        <div className="space-y-2 lg:sticky lg:bottom-0 lg:-mx-1 lg:bg-background/90 lg:px-1 lg:pt-2 lg:pb-1 lg:backdrop-blur">
           {isGuest && <GuestNotice consent={consent} onConsent={setConsent} disabled={busy} />}
           <Button
             size="lg"

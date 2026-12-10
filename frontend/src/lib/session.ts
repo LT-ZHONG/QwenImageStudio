@@ -17,4 +17,6 @@ const SHARED = new Set(['me', 'public', 'models'])
 export function replaceSessionCache(qc: QueryClient, user: User | null) {
   qc.setQueryData(ME_KEY, user)
   qc.removeQueries({ predicate: (q) => !SHARED.has(String(q.queryKey[0])) })
+  // `models` is shared, but its resolution ceiling depends on who asks: visitors don't get the 2K option
+  qc.invalidateQueries({ queryKey: ['models'] })
 }
