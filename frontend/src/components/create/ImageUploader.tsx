@@ -207,12 +207,14 @@ export function ImageUploader({ disabled }: { disabled?: boolean }) {
             void handleFile(e.dataTransfer.files[0])
           }}
           className={cn(
-            'flex h-56 w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed text-muted-foreground transition-colors hover:border-primary/60 hover:bg-muted/40',
-            dragging && 'border-primary bg-muted/60',
+            'group flex h-56 w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed text-muted-foreground transition-all duration-200 hover:border-brand/60 hover:bg-brand/5 focus-visible:border-brand focus-visible:ring-4 focus-visible:ring-brand/40 focus-visible:outline-none',
+            dragging && 'border-brand bg-brand/10 motion-safe:scale-[1.01]',
           )}
         >
-          <ImagePlus className="size-8" />
-          <span className="text-sm font-medium text-foreground">点击、拖拽或粘贴图片</span>
+          <span className="flex size-12 items-center justify-center rounded-xl bg-gradient-to-br from-brand-from via-brand-via to-brand-to text-white shadow-md shadow-brand/30 ring-1 ring-white/20 transition-transform duration-200 motion-safe:group-hover:scale-105">
+            <ImagePlus aria-hidden className="size-6" />
+          </span>
+          <span className="text-sm font-medium text-foreground">{dragging ? '松开以上传' : '点击、拖拽或粘贴图片'}</span>
           <span className="text-xs">PNG / JPG / WEBP · 最大 {formatBytes(MAX_BYTES)} · {MIN_EDGE}–{MAX_EDGE}px</span>
         </button>
       )}

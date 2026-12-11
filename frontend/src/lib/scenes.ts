@@ -1,9 +1,19 @@
+import { Image as ImageIcon, Package, Palette, PenLine, Share2, type LucideIcon } from 'lucide-react'
+
 /** Starter prompts for the home page's "适用场景" entries; "……" marks the part the user is expected to fill in. */
 export interface Scene {
   key: string
   label: string
   hint: string
   prompt: string
+}
+
+export const SCENE_ICONS: Record<string, LucideIcon> = {
+  edit: ImageIcon,
+  blog: PenLine,
+  social: Share2,
+  concept: Palette,
+  mockup: Package,
 }
 
 export const SCENES: Scene[] = [

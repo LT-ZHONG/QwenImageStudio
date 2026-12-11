@@ -21,6 +21,10 @@
     --color-chart-3: var(--chart-3);
     --color-chart-2: var(--chart-2);
     --color-chart-1: var(--chart-1);
+    --color-brand: var(--brand);
+    --color-brand-from: var(--brand-from);
+    --color-brand-via: var(--brand-via);
+    --color-brand-to: var(--brand-to);
     --color-ring: var(--ring);
     --color-input: var(--input);
     --color-border: var(--border);
@@ -73,6 +77,18 @@
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
     --radius: 0.625rem;
+    /*
+     * Brand accent. Kept separate from --primary on purpose: --primary drives the neutral UI chrome
+     * (nav highlight, segmented toggles, badges), --brand is the AI accent.
+     *  - --brand: text, borders, rings and tints (bg-brand/10). 6.4:1 on white.
+     *  - --brand-from/via/to: gradient fills that carry WHITE text or icons. Every stop is >= 5.2:1 against
+     *    white (sky-500, the previous end stop, was 2.8:1). Never use bg-brand itself behind white text in
+     *    dark mode, where --brand is lightened for legibility on dark surfaces.
+     */
+    --brand: oklch(0.511 0.262 276.966);
+    --brand-from: oklch(0.541 0.281 293.009);
+    --brand-via: oklch(0.511 0.262 276.966);
+    --brand-to: oklch(0.546 0.245 262.881);
     --sidebar: oklch(0.985 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
     --sidebar-primary: oklch(0.205 0 0);
@@ -102,6 +118,7 @@
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
     --ring: oklch(0.556 0 0);
+    --brand: oklch(0.673 0.182 276.935); /* indigo-400: 6.3:1 on the dark background */
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
@@ -131,4 +148,8 @@
 @keyframes indeterminate {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(300%); }
+}
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
 }

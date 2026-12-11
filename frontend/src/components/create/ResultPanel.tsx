@@ -5,7 +5,9 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { isTerminal, type Generation, type ImageAsset } from '@/lib/api'
 import { formatBytes, formatTime, STATUS_LABEL } from '@/lib/format'
+import { SCENES, SCENE_ICONS, type Scene } from '@/lib/scenes'
 import { cn } from '@/lib/utils'
+import { useApp } from '@/store/app'
 import { CompareSlider } from './CompareSlider'
 import { PreviewDialog } from './PreviewDialog'
 import { VersionCompareDialog, type VersionSide } from './VersionCompareDialog'
@@ -17,21 +19,41 @@ function ProgressView({ task, onCancel }: { task: Generation; onCancel: () => vo
   const pct = Math.round(task.progress * 100)
   const label =
     task.status === 'running' && !determinate ? '生成中' : STATUS_LABEL[task.status]
+  // Screen readers get status changes and coarse progress only; a live region that spoke every percent would be noise.
+  const announce = determinate ? `${label}，进度 ${Math.floor(pct / 25) * 25}%` : label
+  const fill = 'bg-gradient-to-r from-brand-from via-brand-via to-brand-to'
   return (
     <div className="mx-auto w-full max-w-xl space-y-4">
       <div className="relative overflow-hidden rounded-xl border bg-muted/30">
         <img src={task.upload.url} alt="输入图片" className="mx-auto max-h-[55dvh] object-contain opacity-40 blur-[2px]" />
+        {/* sheen sweeping over the blurred source image; hidden when the user prefers reduced motion */}
+        <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="absolute inset-y-0 left-0 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-brand/20 to-transparent motion-safe:animate-[shimmer_2s_linear_infinite] motion-reduce:hidden" />
+        </div>
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
-          <Loader2 className="size-8 animate-spin" />
+          <Loader2 aria-hidden className="size-8 animate-spin text-brand" />
           <span className="text-sm font-medium">{label}</span>
         </div>
       </div>
       <div className="space-y-1.5">
-        <div className="h-2 overflow-hidden rounded-full bg-muted">
+        <p role="status" className="sr-only">
+          {announce}
+        </p>
+        <div
+          role="progressbar"
+          aria-label="生成进度"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={determinate ? pct : undefined}
+          aria-valuetext={determinate ? `${pct}%` : label}
+          className="h-2 overflow-hidden rounded-full bg-muted"
+        >
           {determinate ? (
-            <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${pct}%` }} />
+            <div className={`h-full rounded-full transition-[width] duration-300 ${fill}`} style={{ width: `${pct}%` }} />
           ) : (
-            <div className="h-full w-1/3 animate-[indeterminate_1.4s_ease-in-out_infinite] rounded-full bg-primary/70" />
+            <div
+              className={`h-full w-1/3 rounded-full opacity-80 motion-safe:animate-[indeterminate_1.4s_ease-in-out_infinite] motion-reduce:w-full motion-reduce:opacity-40 ${fill}`}
+            />
           )}
         </div>
         <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -42,6 +64,44 @@ function ProgressView({ task, onCancel }: { task: Generation; onCancel: () => vo
         </div>
       </div>
     </div>
+  )
+}
+
+/** Shown before the first generation: tells the user what to do and offers scene starters (same templates as the home page). */
+function EmptyState() {
+  const setDraft = useApp((s) => s.setDraft)
+  const pick = (sc: Scene) => {
+    setDraft({ prompt: sc.prompt })
+    toast.success(`已填入「${sc.label}」提示词模板，请上传图片并补全“……”`)
+  }
+  return (
+    <>
+      <span className="flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-from via-brand-via to-brand-to text-white shadow-lg shadow-brand/30 ring-1 ring-white/20">
+        <Sparkles aria-hidden className="size-8" />
+      </span>
+      <p className="text-lg font-medium text-foreground">生成结果会显示在这里</p>
+      <p className="max-w-sm text-sm">上传一张图片，输入编辑指令，然后点击「生成图片」。</p>
+      <div className="mt-2 flex max-w-md flex-col items-center gap-2">
+        <p className="text-xs">或者从一个场景开始</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          {SCENES.map((sc) => {
+            const Icon = SCENE_ICONS[sc.key]
+            return (
+              <button
+                key={sc.key}
+                type="button"
+                title={sc.hint}
+                onClick={() => pick(sc)}
+                className="inline-flex items-center gap-1.5 rounded-full border bg-card px-3 py-1.5 text-sm text-foreground transition-colors hover:border-brand/50 hover:bg-brand/5 focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none"
+              >
+                <Icon aria-hidden className="size-4 text-brand" />
+                {sc.label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    </>
   )
 }
 
@@ -118,11 +178,7 @@ export function ResultPanel({
         {loading ? (
           <Loader2 className="size-8 animate-spin" />
         ) : (
-          <>
-            <Sparkles className="size-10" />
-            <p className="text-lg font-medium text-foreground">生成结果会显示在这里</p>
-            <p className="max-w-sm text-sm">上传一张图片，输入编辑指令，然后点击「生成图片」。</p>
-          </>
+          <EmptyState />
         )}
       </div>
     )

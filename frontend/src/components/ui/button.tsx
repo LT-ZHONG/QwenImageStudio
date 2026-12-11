@@ -8,6 +8,9 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary/80",
+        // The one AI-accent call to action per screen. White text on every gradient stop is >= 5.2:1.
+        brand:
+          "bg-gradient-to-br from-brand-from via-brand-via to-brand-to text-white shadow-md shadow-brand/30 ring-1 ring-white/20 hover:shadow-lg hover:shadow-brand/40 focus-visible:border-brand focus-visible:ring-brand/50",
         outline:
           "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
         secondary:

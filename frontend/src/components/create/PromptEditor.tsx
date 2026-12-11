@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronDown, History, X } from 'lucide-react'
+import { ChevronDown, History, Sparkles, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Label } from '@/components/ui/label'
@@ -62,7 +62,7 @@ export function PromptEditor({ disabled, canBrowseHistory = true }: { disabled?:
         disabled={disabled}
         onChange={(e) => setDraft({ prompt: e.target.value })}
         placeholder="描述你想如何编辑这张图片（支持中文和英文）"
-        className="min-h-32 resize-y"
+        className="min-h-32 resize-y focus-visible:border-brand focus-visible:ring-brand/30"
       />
       <div className="flex justify-end text-xs text-muted-foreground">
         {prompt.length} / {MAX_LEN}
@@ -113,10 +113,11 @@ export function PromptEditor({ disabled, canBrowseHistory = true }: { disabled?:
             key={ex}
             disabled={disabled}
             onClick={() => setDraft({ prompt: ex })}
-            className="max-w-full truncate rounded-full border px-2.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
-            title={ex}
+            // wraps instead of truncating, so keyboard and touch users can read the whole suggestion
+            className="inline-flex max-w-full items-start gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-xs leading-snug text-muted-foreground transition-colors hover:border-brand/50 hover:bg-brand/5 hover:text-foreground focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none disabled:opacity-50"
           >
-            {ex}
+            <Sparkles aria-hidden className="mt-0.5 size-3 shrink-0 text-brand" />
+            <span className="min-w-0">{ex}</span>
           </button>
         ))}
       </div>
