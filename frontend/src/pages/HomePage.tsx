@@ -1,7 +1,7 @@
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, Download, Image as ImageIcon, ImageUp, Package, Palette, PenLine, Share2, Wand2, type LucideIcon } from 'lucide-react'
+import { ArrowRight, BadgeCheck, Download, Zap, Image as ImageIcon, ImageUp, Package, Palette, PenLine, Share2, Wand2, type LucideIcon } from 'lucide-react'
 import { useMe } from '@/hooks/useAuth'
 import { api, type PublicGeneration } from '@/lib/api'
 import { track } from '@/lib/analytics'
@@ -24,6 +24,11 @@ const SCENE_ICONS: Record<string, LucideIcon> = {
   concept: Palette,
   mockup: Package,
 }
+
+const WHY: { icon: LucideIcon; title: string; desc: string }[] = [
+  { icon: BadgeCheck, title: '无水印', desc: '生成的图片干净无水印，下载后可直接用于博客、社交平台和设计稿。' },
+  { icon: Zap, title: '无审核', desc: '提交即开始生成，无需等待人工审核，也不用排队等放行。' },
+]
 
 const STEPS: { icon: LucideIcon; title: string; desc: string }[] = [
   { icon: ImageUp, title: '上传图片', desc: '选择一张要编辑的图片，可在图上涂抹标记要修改的区域。' },
@@ -160,6 +165,19 @@ export default function HomePage() {
                 <div className="font-mono text-3xl font-bold text-muted-foreground">{String(i + 1).padStart(2, '0')}</div>
                 <Icon className="mt-4 size-6" />
                 <h3 className="mt-3 text-lg font-medium">{title}</h3>
+                <p className="mt-2 text-sm text-muted-foreground">{desc}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4 text-center">
+          <SectionTitle>为什么选择我们的免费 AI 图片生成器？</SectionTitle>
+          <div className="mx-auto grid w-full max-w-3xl gap-4 sm:grid-cols-2">
+            {WHY.map(({ icon: Icon, title, desc }) => (
+              <div key={title} className="rounded-2xl border p-6">
+                <Icon className="mx-auto size-7 text-primary" />
+                <h3 className="mt-3 text-lg font-semibold">{title}</h3>
                 <p className="mt-2 text-sm text-muted-foreground">{desc}</p>
               </div>
             ))}
