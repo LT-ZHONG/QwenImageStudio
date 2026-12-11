@@ -126,28 +126,13 @@ function WorkTile({
   )
 }
 
-/** Stands in for the featured work while it loads (reserves the space) or when there are no public works yet. */
-function FeaturedPlaceholder({ pending }: { pending: boolean }) {
-  const size = 'aspect-[4/3] @4xl:aspect-auto'
-  if (pending) return <div aria-hidden className={cn('rounded-3xl bg-muted motion-safe:animate-pulse', size)} />
-  return (
-    <div className={cn(TILE, 'flex flex-col items-center justify-center gap-3 text-center', size)}>
-      <div aria-hidden className="pointer-events-none absolute -top-16 -left-16 size-56 rounded-full bg-brand-from/20 blur-3xl" />
-      <div aria-hidden className="pointer-events-none absolute -right-16 -bottom-16 size-56 rounded-full bg-brand-to/20 blur-3xl" />
-      <IconTile icon={Sparkles} className="relative size-14" />
-      <p className="relative text-lg font-semibold">上传图片，一句话描述修改</p>
-      <p className="relative text-sm text-muted-foreground">几秒得到结果，并可与原图逐像素对比。</p>
-    </div>
-  )
-}
-
 /** Landing page for visitors; signed-in users go straight to the creation page. */
 export default function HomePage() {
   const { data: me } = useMe()
   const navigate = useNavigate()
   const showcase = useQuery({
     queryKey: ['public', 'home'],
-    queryFn: () => api.listPublic({ limit: 6 }),
+    queryFn: () => api.listPublic({ limit: 5 }),
     enabled: !me,
   })
   const share = async (c: PublicGeneration) => {
@@ -170,8 +155,7 @@ export default function HomePage() {
   }
   if (me) return <Navigate to="/create" replace />
 
-  const [featured, ...rest] = showcase.data?.items ?? []
-  const gallery = rest.slice(0, 5)
+  const gallery = (showcase.data?.items ?? []).slice(0, 5)
   // one large tile + four small ones fill a 4x2 block exactly; with fewer works fall back to a plain grid
   const bento = gallery.length >= 5
 
@@ -179,7 +163,7 @@ export default function HomePage() {
     <div className="@container h-full overflow-y-auto bg-muted/50 dark:bg-transparent">
       <div className="mx-auto max-w-6xl px-4 py-10 lg:py-16">
         <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-4">
-          <section className={cn(TILE, 'flex flex-col justify-center gap-5 p-8 sm:p-10 @4xl:col-span-2')}>
+          <section className={cn(TILE, 'col-span-full flex flex-col items-center gap-5 px-6 py-12 text-center sm:py-16')}>
             <div aria-hidden className="pointer-events-none absolute -top-24 -left-20 size-72 rounded-full bg-brand-from/20 blur-3xl" />
             <div aria-hidden className="pointer-events-none absolute -right-20 -bottom-24 size-72 rounded-full bg-brand-to/20 blur-3xl" />
             <span className="relative inline-flex w-fit items-center gap-1.5 rounded-full border border-brand/30 bg-brand/10 px-3 py-1 text-xs font-medium text-brand">
@@ -207,14 +191,6 @@ export default function HomePage() {
               <ArrowRight aria-hidden className="size-5 transition-transform duration-300 group-hover:translate-x-1" />
             </Link>
           </section>
-
-          {featured ? (
-            <WorkTile c={featured} onShare={share} large className="aspect-[4/3] @4xl:col-span-2 @4xl:aspect-auto" />
-          ) : (
-            <div className="@4xl:col-span-2">
-              <FeaturedPlaceholder pending={showcase.isPending} />
-            </div>
-          )}
 
           <section className="col-span-full">
             {/* no visible title; the h2 keeps the h1 > h2 > h3 outline intact for screen readers */}
