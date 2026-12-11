@@ -20,9 +20,9 @@ const TILE_HOVER =
 
 const WHY: { icon: LucideIcon; title: string; desc: string }[] = [
   { icon: BadgeCheck, title: '无水印', desc: '生成的图片干净无水印，下载后可直接用于博客、社交平台和设计稿。' },
-  { icon: Sparkles, title: '自由创作', desc: '提交后立即开始生成，无需等待放行，想到什么就描述什么。' },
-  { icon: UserCheck, title: '无需注册即可使用', desc: '不用注册账号，打开页面就能上传图片、开始创作。' },
-  { icon: SquareSplitHorizontal, title: '原图与结果逐像素对比', desc: '拖动滑块即可对比原图与生成结果，每一处改动都一目了然。' },
+  { icon: Sparkles, title: '自由创作', desc: '提交后立即开始，无内容限制，想到什么就描述什么。' },
+  { icon: UserCheck, title: '无需注册', desc: '不用注册账号，打开页面就能上传图片、开始创作。' },
+  { icon: SquareSplitHorizontal, title: '逐像素对比', desc: '拖动滑块可对比原图与生成结果，每一处改动都一目了然。' },
 ]
 
 const STEPS: { icon: LucideIcon; title: string; desc: string }[] = [
