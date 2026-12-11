@@ -6,7 +6,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import type { PublicGeneration } from '@/lib/api'
 import { formatTime } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import { BRAND_FILL, cn } from '@/lib/utils'
 
 type View = 'compare' | 'result' | 'original'
 const VIEWS: [View, string][] = [
@@ -49,7 +49,7 @@ export function PublicDetail({
                   <button
                     key={v}
                     onClick={() => setView(v)}
-                    className={cn('rounded-md px-3 py-1', view === v ? 'bg-primary text-primary-foreground' : 'text-muted-foreground')}
+                    className={cn('rounded-md px-3 py-1', view === v ? BRAND_FILL : 'text-muted-foreground')}
                   >
                     {label}
                   </button>

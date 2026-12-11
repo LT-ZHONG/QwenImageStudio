@@ -4,7 +4,7 @@ import { ChangePassword } from '@/components/settings/ChangePassword'
 import { useMe } from '@/hooks/useAuth'
 import { api } from '@/lib/api'
 import { toast } from 'sonner'
-import { cn } from '@/lib/utils'
+import { BRAND_FILL, cn } from '@/lib/utils'
 import { useApp, type ThemeMode } from '@/store/app'
 
 const THEMES: { value: ThemeMode; label: string }[] = [
@@ -52,7 +52,7 @@ export default function SettingsPage() {
               onClick={() => changeTheme(t.value)}
               className={cn(
                 'rounded-md px-4 py-1.5 text-sm',
-                theme === t.value ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+                theme === t.value ? BRAND_FILL : 'text-muted-foreground hover:text-foreground',
               )}
             >
               {t.label}

@@ -216,8 +216,9 @@ export default function HomePage() {
             </div>
           )}
 
-          <section className="col-span-full mt-6 flex flex-col gap-5">
-            <SectionHeader title="为什么选择我们的 AI 图片生成器" />
+          <section className="col-span-full">
+            {/* no visible title; the h2 keeps the h1 > h2 > h3 outline intact for screen readers */}
+            <h2 className="sr-only">产品特点</h2>
             <ul className="grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-4">
               {WHY.map(({ icon: Icon, title, desc }) => (
                 <li key={title} className={cn(TILE, 'group', TILE_HOVER)}>

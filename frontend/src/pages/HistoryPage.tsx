@@ -13,7 +13,7 @@ import { useMe } from '@/hooks/useAuth'
 import { useDebounce } from '@/hooks/useDebounce'
 import { api, isTerminal, type Generation, type TaskStatus } from '@/lib/api'
 import { MARK_COLORS } from '@/lib/paint'
-import { cn } from '@/lib/utils'
+import { BRAND_FILL, cn } from '@/lib/utils'
 import { useApp } from '@/store/app'
 
 const PAGE = 24
@@ -137,7 +137,7 @@ export default function HistoryPage() {
               onClick={() => setStatus(f.value)}
               className={cn(
                 'rounded-md px-3 py-1 text-sm',
-                status === f.value ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+                status === f.value ? BRAND_FILL : 'text-muted-foreground hover:text-foreground',
               )}
             >
               {f.label}

@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
-import { Loader2, Wand2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { BrandMark } from '@/components/layout/BrandMark'
 import { useLogin, useMe } from '@/hooks/useAuth'
 import { safeRedirect, validateCredentials } from '@/lib/auth'
 
@@ -34,7 +35,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     <div className="flex min-h-dvh items-center justify-center bg-background p-4">
       <form onSubmit={submit} className="w-full max-w-sm space-y-5 rounded-xl border bg-card p-6 shadow-sm" noValidate>
         <div className="flex items-center gap-2">
-          <Wand2 className="size-5 text-primary" />
+          <BrandMark />
           <span className="font-semibold">Qwen Image Studio</span>
         </div>
         <h1 className="text-xl font-semibold">{register ? '创建账号' : '登录'}</h1>

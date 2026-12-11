@@ -80,7 +80,6 @@ export default function CreatePage() {
           {isGuest && <GuestNotice consent={consent} onConsent={setConsent} disabled={busy} />}
           <Button
             size="lg"
-            variant="brand"
             className="h-11 w-full text-base"
             disabled={!!problem || busy || generate.isPending || (isGuest && !consent)}
             onClick={submit}

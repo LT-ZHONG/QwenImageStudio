@@ -55,7 +55,7 @@ export function VersionStrip({
                 aria-current={isCurrent}
                 className={cn(
                   'block size-24 overflow-hidden rounded-lg border-2 bg-muted/40 transition-colors',
-                  isCurrent ? 'border-primary' : 'border-transparent hover:border-muted-foreground/40',
+                  isCurrent ? 'border-brand' : 'border-transparent hover:border-muted-foreground/40',
                 )}
               >
                 {img ? (

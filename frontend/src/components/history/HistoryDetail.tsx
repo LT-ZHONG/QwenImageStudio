@@ -7,7 +7,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { isTerminal, type Generation, type ImageAsset } from '@/lib/api'
 import { formatBytes, formatTime } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import { BRAND_FILL, cn } from '@/lib/utils'
 import { StatusBadge } from './StatusBadge'
 
 type View = 'result' | 'input' | 'compare'
@@ -71,7 +71,7 @@ export function HistoryDetail({
                       onClick={() => setView(v)}
                       className={cn(
                         'rounded-md px-3 py-1 disabled:opacity-40',
-                        view === v ? 'bg-primary text-primary-foreground' : 'text-muted-foreground',
+                        view === v ? BRAND_FILL : 'text-muted-foreground',
                       )}
                     >
                       {label}

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { SCENES } from '@/lib/scenes'
-import { cn } from '@/lib/utils'
+import { BRAND_FILL, cn } from '@/lib/utils'
 
 const RANGES = [7, 30, 90]
 
@@ -34,7 +34,7 @@ export function AnalyticsPanel() {
             onClick={() => setDays(d)}
             className={cn(
               'rounded-md px-3 py-1 text-sm',
-              days === d ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+              days === d ? BRAND_FILL : 'text-muted-foreground hover:text-foreground',
             )}
           >
             近 {d} 天

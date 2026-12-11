@@ -305,7 +305,8 @@ export function MaskEditor({
             <Button variant="ghost" className="text-white hover:bg-white/10" disabled={saving} onClick={onCancel}>
               <X /> 取消
             </Button>
-            <Button className="bg-white text-black hover:bg-white/90" disabled={!ready || saving} onClick={save}>
+            {/* secondary, not default: the default is a gradient (background-image), which bg-white cannot cover */}
+            <Button variant="secondary" className="bg-white text-black hover:bg-white/90" disabled={!ready || saving} onClick={save}>
               {saving ? <Loader2 className="animate-spin" /> : <Check />} 完成
             </Button>
           </div>

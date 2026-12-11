@@ -70,7 +70,7 @@
     --destructive: oklch(0.577 0.245 27.325);
     --border: oklch(0.922 0 0);
     --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
+    --ring: var(--brand); /* was a 1.6:1 grey; the border half of focus-visible:border-ring is now 6.4:1 on white */
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
@@ -117,7 +117,7 @@
     --destructive: oklch(0.704 0.191 22.216);
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
+    --ring: var(--brand);
     --brand: oklch(0.673 0.182 276.935); /* indigo-400: 6.3:1 on the dark background */
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);

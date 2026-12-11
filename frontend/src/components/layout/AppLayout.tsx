@@ -4,9 +4,10 @@ import { useQuery } from '@tanstack/react-query'
 import { History, Home, LogIn, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, Wand2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
+import { BrandMark } from '@/components/layout/BrandMark'
 import { useLogout, useMe } from '@/hooks/useAuth'
 import { api } from '@/lib/api'
-import { cn } from '@/lib/utils'
+import { BRAND_FILL, cn } from '@/lib/utils'
 import { useApp } from '@/store/app'
 
 const GALLERY = { to: '/gallery', label: '公开作品', icon: Sparkles }
@@ -105,7 +106,7 @@ function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
           className={({ isActive }) =>
             cn(
               'flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors',
-              isActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+              isActive ? BRAND_FILL : 'text-muted-foreground hover:bg-muted hover:text-foreground',
               collapsed && 'justify-center px-0',
             )
           }
@@ -127,7 +128,7 @@ export function AppLayout() {
     <div className="flex h-dvh bg-background text-foreground">
       <aside className={cn('hidden shrink-0 flex-col border-r transition-[width] md:flex', collapsed ? 'w-14' : 'w-56')}>
         <div className={cn('flex h-14 items-center gap-2 px-3', collapsed && 'justify-center px-0')}>
-          <Wand2 className="size-5 shrink-0 text-primary" />
+          <BrandMark />
           {!collapsed && <span className="font-semibold">Qwen Image Studio</span>}
         </div>
         <NavList collapsed={collapsed} />
@@ -144,6 +145,7 @@ export function AppLayout() {
           <Button variant="ghost" size="icon" onClick={() => setDrawer(true)} aria-label="打开导航">
             <Menu />
           </Button>
+          <BrandMark />
           <span className="font-semibold">Qwen Image Studio</span>
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto lg:overflow-hidden">
@@ -153,7 +155,10 @@ export function AppLayout() {
 
       <Sheet open={drawer} onOpenChange={setDrawer}>
         <SheetContent side="left" className="w-64 p-0">
-          <SheetTitle className="flex h-14 items-center gap-2 px-4 font-semibold">Qwen Image Studio</SheetTitle>
+          <SheetTitle className="flex h-14 items-center gap-2 px-4 font-semibold">
+            <BrandMark />
+            Qwen Image Studio
+          </SheetTitle>
           <SheetDescription className="sr-only">导航菜单</SheetDescription>
           <div className="flex h-full flex-col">
             <NavList collapsed={false} onNavigate={() => setDrawer(false)} />

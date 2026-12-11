@@ -11,7 +11,7 @@ import { Switch } from '@/components/ui/switch'
 import { useMe } from '@/hooks/useAuth'
 import { useServerSettings } from '@/hooks/useServerSettings'
 import { api, type ParamSpec } from '@/lib/api'
-import { cn } from '@/lib/utils'
+import { BRAND_FILL, cn } from '@/lib/utils'
 import { useApp } from '@/store/app'
 
 const RESOLUTION_PRESETS = [512, 768, 1024, 1280, 1536, 2048]
@@ -50,7 +50,7 @@ export function SeedControl({ disabled, lastSeed }: { disabled?: boolean; lastSe
               onClick={() => setDraft({ seedMode: m })}
               className={cn(
                 'rounded-md px-3 py-1 text-sm transition-colors',
-                seedMode === m ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+                seedMode === m ? BRAND_FILL : 'text-muted-foreground hover:text-foreground',
               )}
             >
               {m === 'random' ? '随机' : '固定'}
