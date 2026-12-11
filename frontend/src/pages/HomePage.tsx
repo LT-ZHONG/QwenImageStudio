@@ -1,7 +1,7 @@
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, BadgeCheck, Download, Zap, Image as ImageIcon, ImageUp, Package, Palette, PenLine, Share2, Wand2, type LucideIcon } from 'lucide-react'
+import { ArrowRight, BadgeCheck, ChevronRight, Download, Image as ImageIcon, ImageUp, Package, Palette, PenLine, Share2, Sparkles, SquareSplitHorizontal, UserCheck, Wand2, type LucideIcon } from 'lucide-react'
 import { useMe } from '@/hooks/useAuth'
 import { api, type PublicGeneration } from '@/lib/api'
 import { track } from '@/lib/analytics'
@@ -27,7 +27,9 @@ const SCENE_ICONS: Record<string, LucideIcon> = {
 
 const WHY: { icon: LucideIcon; title: string; desc: string }[] = [
   { icon: BadgeCheck, title: '无水印', desc: '生成的图片干净无水印，下载后可直接用于博客、社交平台和设计稿。' },
-  { icon: Zap, title: '无审核', desc: '提交即开始生成，无需等待人工审核，也不用排队等放行。' },
+  { icon: Sparkles, title: '自由创作', desc: '提交后立即开始生成，无需等待放行，想到什么就描述什么。' },
+  { icon: UserCheck, title: '无需注册即可使用', desc: '不用注册账号，打开页面就能上传图片、开始创作。' },
+  { icon: SquareSplitHorizontal, title: '原图与结果逐像素对比', desc: '拖动滑块即可对比原图与生成结果，每一处改动都一目了然。' },
 ]
 
 const STEPS: { icon: LucideIcon; title: string; desc: string }[] = [
@@ -96,19 +98,27 @@ export default function HomePage() {
 
         <section className="flex flex-col items-center gap-5 text-center">
           <SectionTitle>适用场景</SectionTitle>
-          <ul className="grid w-full max-w-4xl grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <p className="-mt-2 text-sm text-muted-foreground">选择一个场景，自动填入提示词模板</p>
+          {/* flex-wrap + justify-center keeps the odd last row centered (5 items never fill a 2- or 3-column grid) */}
+          <ul className="flex w-full max-w-4xl flex-wrap justify-center gap-3">
             {SCENES.map((sc) => {
               const Icon = SCENE_ICONS[sc.key]
               return (
-                <li key={sc.key} className="flex">
+                <li key={sc.key} className="flex w-[calc(50%-0.375rem)] sm:w-[calc(33.333%-0.5rem)] lg:w-[calc(20%-0.6rem)]">
                   <button
                     type="button"
                     onClick={() => pickScene(sc)}
-                    className="group flex w-full flex-col items-center gap-2 rounded-xl border bg-card px-3 py-5 text-sm transition-all hover:-translate-y-0.5 hover:border-primary hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                    className="group relative flex w-full cursor-pointer flex-col items-center gap-2 overflow-hidden rounded-2xl border bg-card px-3 py-6 text-sm transition-all duration-300 outline-none hover:border-indigo-400/50 hover:shadow-lg hover:shadow-indigo-500/10 focus-visible:border-indigo-400 focus-visible:ring-4 focus-visible:ring-indigo-400/40 motion-safe:hover:-translate-y-0.5"
                   >
-                    <Icon className="size-6 text-primary" />
-                    <span className="font-medium">{sc.label}</span>
-                    <span className="text-xs text-muted-foreground">{sc.hint}</span>
+                    <ArrowRight
+                      aria-hidden
+                      className="absolute top-3 right-3 size-4 text-indigo-400 opacity-0 transition-all duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 motion-safe:-translate-x-1 motion-safe:group-hover:translate-x-0 motion-safe:group-focus-visible:translate-x-0"
+                    />
+                    <span className="flex size-12 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 via-indigo-500 to-sky-500 text-white shadow-md shadow-indigo-500/30 ring-1 ring-white/20 transition-transform duration-300 motion-safe:group-hover:scale-105">
+                      <Icon aria-hidden className="size-6" />
+                    </span>
+                    <span className="mt-1 font-semibold">{sc.label}</span>
+                    <span className="text-xs leading-snug text-muted-foreground">{sc.hint}</span>
                   </button>
                 </li>
               )
@@ -159,26 +169,53 @@ export default function HomePage() {
 
         <section className="flex flex-col gap-4 text-center">
           <SectionTitle>三步完成</SectionTitle>
-          <div className="grid gap-8 rounded-2xl border p-6 text-left sm:grid-cols-3 sm:p-8">
+          <ol className="grid gap-8 text-center sm:grid-cols-3">
             {STEPS.map(({ icon: Icon, title, desc }, i) => (
-              <div key={title}>
-                <div className="font-mono text-3xl font-bold text-muted-foreground">{String(i + 1).padStart(2, '0')}</div>
-                <Icon className="mt-4 size-6" />
-                <h3 className="mt-3 text-lg font-medium">{title}</h3>
-                <p className="mt-2 text-sm text-muted-foreground">{desc}</p>
-              </div>
+              <li
+                key={title}
+                className="group relative flex flex-col items-center rounded-2xl border bg-card p-6 transition-all duration-300 hover:border-indigo-400/50 hover:shadow-lg hover:shadow-indigo-500/10 motion-safe:hover:-translate-y-0.5"
+              >
+                {/* oversized step number, purely decorative: the <ol> already conveys the order */}
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute top-3 right-4 font-mono text-5xl leading-none font-bold text-indigo-500/[0.08] select-none dark:text-indigo-400/15"
+                >
+                  {String(i + 1).padStart(2, '0')}
+                </span>
+                <div className="relative flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 via-indigo-500 to-sky-500 text-white shadow-md shadow-indigo-500/30 ring-1 ring-white/20 transition-transform duration-300 motion-safe:group-hover:scale-105">
+                  <Icon aria-hidden className="size-7" />
+                </div>
+                <h3 className="mt-4 text-lg font-semibold">{title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{desc}</p>
+                {i < STEPS.length - 1 && (
+                  <ChevronRight
+                    aria-hidden
+                    className="absolute bottom-[-1.75rem] left-1/2 size-6 -translate-x-1/2 rotate-90 text-indigo-400 sm:top-10 sm:right-[-1.75rem] sm:bottom-auto sm:left-auto sm:translate-x-0 sm:rotate-0"
+                  />
+                )}
+              </li>
             ))}
-          </div>
+          </ol>
         </section>
 
         <section className="flex flex-col gap-4 text-center">
-          <SectionTitle>为什么选择我们的免费 AI 图片生成器？</SectionTitle>
+          <SectionTitle>为什么选择我们的 AI 图片生成器</SectionTitle>
           <div className="mx-auto grid w-full max-w-3xl gap-4 sm:grid-cols-2">
             {WHY.map(({ icon: Icon, title, desc }) => (
-              <div key={title} className="rounded-2xl border p-6">
-                <Icon className="mx-auto size-7 text-primary" />
-                <h3 className="mt-3 text-lg font-semibold">{title}</h3>
-                <p className="mt-2 text-sm text-muted-foreground">{desc}</p>
+              <div
+                key={title}
+                className="group relative overflow-hidden rounded-2xl border bg-card p-6 text-left transition-all duration-300 hover:border-indigo-400/50 hover:shadow-lg hover:shadow-indigo-500/10 motion-safe:hover:-translate-y-0.5"
+              >
+                {/* oversized watermark icon, purely decorative */}
+                <Icon
+                  aria-hidden
+                  className="pointer-events-none absolute -right-5 -bottom-5 size-32 text-indigo-500/[0.06] transition-transform duration-500 dark:text-indigo-400/10 motion-safe:group-hover:-rotate-6 motion-safe:group-hover:scale-110"
+                />
+                <div className="relative flex size-12 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 via-indigo-500 to-sky-500 text-white shadow-md shadow-indigo-500/30 ring-1 ring-white/20">
+                  <Icon aria-hidden className="size-6" />
+                </div>
+                <h3 className="relative mt-4 text-lg font-semibold">{title}</h3>
+                <p className="relative mt-2 text-sm leading-relaxed text-muted-foreground">{desc}</p>
               </div>
             ))}
           </div>
