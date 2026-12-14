@@ -5,9 +5,8 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { isTerminal, type Generation, type ImageAsset } from '@/lib/api'
 import { formatBytes, formatTime, STATUS_LABEL } from '@/lib/format'
-import { SCENES, SCENE_ICONS, type Scene } from '@/lib/scenes'
+import { applyScene, SCENES, SCENE_ICONS, type Scene } from '@/lib/scenes'
 import { cn, parseRatio } from '@/lib/utils'
-import { useApp } from '@/store/app'
 import { CompareSlider } from './CompareSlider'
 import { PreviewDialog } from './PreviewDialog'
 import { VersionCompareDialog, type VersionSide } from './VersionCompareDialog'
@@ -81,10 +80,8 @@ function ProgressView({ task, onCancel }: { task: Generation; onCancel: () => vo
 
 /** Shown before the first generation: tells the user what to do and offers scene starters (same templates as the home page). */
 function EmptyState() {
-  const setDraft = useApp((s) => s.setDraft)
   const pick = (sc: Scene) => {
-    setDraft({ prompt: sc.prompt })
-    toast.success(`已填入「${sc.label}」提示词模板，请上传图片并补全“……”`)
+    toast.success(applyScene(sc))
   }
   return (
     <>

@@ -70,7 +70,7 @@ export function PromptEditor({ disabled, canBrowseHistory = true }: { disabled?:
         maxLength={MAX_LEN}
         disabled={disabled}
         onChange={(e) => setDraft({ prompt: e.target.value })}
-        placeholder={hasImage ? '描述你想如何编辑这张图片（支持中文和英文）' : '描述你想生成的画面（支持中文和英文）；也可以上传图片进行编辑'}
+        placeholder={hasImage ? '描述你想如何编辑这张图片（支持中文和英文）' : '描述你想生成的画面（支持中文和英文）'}
         className="min-h-32 resize-y focus-visible:border-brand focus-visible:ring-brand/30"
       />
       <div className="flex justify-end text-xs text-muted-foreground">

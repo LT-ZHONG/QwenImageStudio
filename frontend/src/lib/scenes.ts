@@ -1,4 +1,5 @@
-import { Image as ImageIcon, Package, Palette, PenLine, Share2, type LucideIcon } from 'lucide-react'
+import { Brush, Camera, Image as ImageIcon, Package, Palette, PenLine, Share2, type LucideIcon } from 'lucide-react'
+import { useApp } from '@/store/app'
 
 /** Starter prompts for the home page's "适用场景" entries; "……" marks the part the user is expected to fill in. */
 export interface Scene {
@@ -6,9 +7,27 @@ export interface Scene {
   label: string
   hint: string
   prompt: string
+  /** false = a text-to-image starter: it needs no input picture */
+  needsImage?: boolean
+}
+
+/**
+ * Put a scene's template into the creation form and say what to do next (the toast text).
+ * A text-to-image scene detaches any picture that is still selected, otherwise it would run as an edit.
+ */
+export function applyScene(sc: Scene): string {
+  const st = useApp.getState()
+  st.setDraft({ prompt: sc.prompt })
+  if (sc.needsImage === false) {
+    st.setUploadId(null)
+    return `已填入「${sc.label}」提示词模板，请补全“……”，无需上传图片`
+  }
+  return `已填入「${sc.label}」提示词模板，请上传图片并补全“……”`
 }
 
 export const SCENE_ICONS: Record<string, LucideIcon> = {
+  't2i-art': Brush,
+  't2i-photo': Camera,
   edit: ImageIcon,
   blog: PenLine,
   social: Share2,
@@ -17,6 +36,20 @@ export const SCENE_ICONS: Record<string, LucideIcon> = {
 }
 
 export const SCENES: Scene[] = [
+  {
+    key: 't2i-art',
+    label: '文字生成插画',
+    hint: '没有素材，直接描述画面',
+    prompt: '一幅……风格的插画：画面主体是……，背景是……，色彩……，光影柔和，细节丰富，高清。',
+    needsImage: false,
+  },
+  {
+    key: 't2i-photo',
+    label: '文字生成写实照片',
+    hint: '描述场景，生成摄影质感的图',
+    prompt: '一张写实摄影风格的照片：……，自然光线，浅景深，真实的材质质感，画面干净，高清细节。',
+    needsImage: false,
+  },
   {
     key: 'edit',
     label: '图片编辑',

@@ -6,9 +6,8 @@ import { ArrowRight, BadgeCheck, Clock, Download, Globe, ImageUp, Info, Lock, Sh
 import { useMe } from '@/hooks/useAuth'
 import { api, type PublicGeneration } from '@/lib/api'
 import { track } from '@/lib/analytics'
-import { SCENES, SCENE_ICONS, type Scene } from '@/lib/scenes'
+import { applyScene, SCENES, SCENE_ICONS, type Scene } from '@/lib/scenes'
 import { cn } from '@/lib/utils'
-import { useApp } from '@/store/app'
 
 /**
  * Bento layout. The page sits next to a 224px sidebar, so the columns are driven by container queries
@@ -21,22 +20,22 @@ const TILE_HOVER =
 const WHY: { icon: LucideIcon; title: string; desc: string }[] = [
   { icon: BadgeCheck, title: '无水印', desc: '生成的图片干净无水印，下载后可直接用于博客、社交平台和设计稿。' },
   { icon: Sparkles, title: '自由创作', desc: '提交后立即开始，无内容限制，想到什么就描述什么。' },
-  { icon: UserCheck, title: '无需注册', desc: '不用注册账号，打开页面就能上传图片、开始创作。' },
-  { icon: SquareSplitHorizontal, title: '逐像素对比', desc: '拖动滑块可对比原图与生成结果，每一处改动都一目了然。' },
+  { icon: UserCheck, title: '无需注册', desc: '不用注册账号，打开页面就能开始创作：上传图片来编辑，或直接输入文字生成。' },
+  { icon: SquareSplitHorizontal, title: '逐像素对比', desc: '编辑图片时，拖动滑块可对比原图与生成结果，每一处改动都一目了然。' },
 ]
 
 const STEPS: { icon: LucideIcon; title: string; desc: string }[] = [
-  { icon: ImageUp, title: '上传图片', desc: '选择一张要编辑的图片，可在图上涂抹标记要修改的区域。' },
-  { icon: Wand2, title: '输入指令', desc: '用一句话描述想要的修改，实时查看生成进度。' },
-  { icon: Download, title: '对比与下载', desc: '拖动滑块对比原图和结果，满意后下载。' },
+  { icon: ImageUp, title: '上传图片（可选）', desc: '选择一张要编辑的图片，可在图上涂抹标记要修改的区域，若不上传图片则直接根据文字生成图片。' },
+  { icon: Wand2, title: '输入描述', desc: '用几句话描述你想要的修改或画面，实时查看生成进度。' },
+  { icon: Download, title: '查看与下载', desc: '满意后可下载，编辑图片时还可以拖动滑块对比原图和结果。' },
 ]
 
 /** `warn` marks the items users are most likely to regret skipping (public by default, auto-deletion, unmoderated). */
 const NOTICES: { icon: LucideIcon; text: string; warn?: boolean }[] = [
-  { icon: Globe, text: '未登录用户也可以直接创作，但作品（原图、提示词、结果）会自动公开展示。', warn: true },
+  { icon: Globe, text: '未登录用户也可以直接创作，但作品（提示词、结果图、上传的原图）会自动公开展示。', warn: true },
   { icon: Lock, text: '已登录用户可享受私有的创作历史。' },
   { icon: Clock, text: '提示词、任务记录和生成图片将在 24 小时后被永久删除，请及时下载作品，勿提交机密或敏感信息。', warn: true },
-  { icon: ShieldAlert, text: '公开作品未经人工审核，请勿上传涉及他人隐私或违规的图片。', warn: true },
+  { icon: ShieldAlert, text: '公开作品未经人工审核，请勿上传涉及他人隐私或违规的图片，也请勿生成违规内容。', warn: true },
 ]
 
 /** Gradient icon chip; the icon is half the chip's size, so size the chip with a `size-*` class. */
@@ -50,6 +49,73 @@ function IconTile({ icon: Icon, className }: { icon: LucideIcon; className?: str
     >
       <Icon aria-hidden className="size-1/2" />
     </span>
+  )
+}
+
+const TEXT_SCENES = SCENES.filter((sc) => sc.needsImage === false)
+const EDIT_SCENES = SCENES.filter((sc) => sc.needsImage !== false)
+
+/** Quiet icon chip for secondary lists; the gradient chip (IconTile) is kept for the feature cards. */
+function SoftIcon({ icon: Icon, className }: { icon: LucideIcon; className?: string }) {
+  return (
+    <span className={cn('flex shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand', className)}>
+      <Icon aria-hidden className="size-1/2" />
+    </span>
+  )
+}
+
+function SceneCard({ sc, featured, onPick }: { sc: Scene; featured?: boolean; onPick: (sc: Scene) => void }) {
+  const Icon = SCENE_ICONS[sc.key]
+  return (
+    <button
+      type="button"
+      onClick={() => onPick(sc)}
+      className={cn(
+        'group relative flex h-full min-h-11 w-full cursor-pointer rounded-2xl border p-4 text-left transition-colors duration-200 outline-none hover:border-brand/50 hover:bg-brand/5 focus-visible:border-brand focus-visible:ring-4 focus-visible:ring-brand/40',
+        featured ? 'items-start gap-4 border-brand/30 bg-brand/[0.04] p-5' : 'flex-col gap-3 bg-background/60',
+      )}
+    >
+      <SoftIcon icon={Icon} className={featured ? 'size-12' : 'size-10'} />
+      <span className="min-w-0 flex-1 pr-6">
+        <span className="block font-semibold">{sc.label}</span>
+        <span className="mt-0.5 block text-xs text-muted-foreground">{sc.hint}</span>
+        {featured && <span className="mt-2 line-clamp-2 block text-xs leading-relaxed text-muted-foreground">{sc.prompt}</span>}
+      </span>
+      <ArrowRight
+        aria-hidden
+        className="absolute top-4 right-4 size-4 text-muted-foreground transition-all duration-300 group-hover:text-brand motion-safe:group-hover:translate-x-1"
+      />
+    </button>
+  )
+}
+
+function SceneGroup({
+  title,
+  badge,
+  scenes,
+  featured,
+  onPick,
+}: {
+  title: string
+  badge: string
+  scenes: Scene[]
+  featured?: boolean
+  onPick: (sc: Scene) => void
+}) {
+  return (
+    <div>
+      <h3 className="flex items-center gap-2 text-sm font-semibold">
+        {title}
+        <span className="rounded-full bg-brand/10 px-2 py-0.5 text-xs font-medium text-brand">{badge}</span>
+      </h3>
+      <ul className={cn('mt-3 grid gap-3', featured ? '@2xl:grid-cols-2' : 'grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-5')}>
+        {scenes.map((sc) => (
+          <li key={sc.key}>
+            <SceneCard sc={sc} featured={featured} onPick={onPick} />
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
@@ -151,8 +217,7 @@ export default function HomePage() {
   }
   const pickScene = (sc: Scene) => {
     track('scene_click', '/', '', sc.key)
-    useApp.getState().setDraft({ prompt: sc.prompt })
-    toast.success(`已填入「${sc.label}」提示词模板，请上传图片并补全“……”`)
+    toast.success(applyScene(sc))
     navigate('/create')
   }
   if (me) return <Navigate to="/create" replace />
@@ -174,7 +239,7 @@ export default function HomePage() {
             </span>
             <h1 className="relative text-4xl font-bold tracking-tight text-balance sm:text-5xl">开始你的下一次创作</h1>
             <p className="relative max-w-prose text-pretty text-base leading-relaxed text-foreground/75 sm:text-lg sm:leading-8">
-              Qwen Image Studio 是一款面向博主、营销人员、设计师、修图人员和小型团队的免费 AI 图片编辑工具，可用于快速制作视觉草稿。
+              Qwen Image Studio 是一款面向博主、营销人员、设计师、修图人员和小型团队的免费 AI 图片生成与编辑工具，既能文字生成图片，也能编辑已有图片，可用于快速制作视觉草稿。
             </p>
             <Link
               to="/create"
@@ -213,54 +278,37 @@ export default function HomePage() {
             </ul>
           </section>
 
-          <section className={cn(TILE, 'mt-6 flex flex-col @4xl:col-span-2')}>
+          <section className={cn(TILE, 'col-span-full mt-6')}>
             <h2 className="text-xl font-bold tracking-tight">三步完成</h2>
-            <ol className="mt-5 flex flex-col">
+            <ol className="mt-6 grid gap-8 @3xl:grid-cols-3 @3xl:gap-0">
               {STEPS.map(({ icon: Icon, title, desc }, i) => (
-                <li key={title} className="flex gap-4 pb-6 last:pb-0">
-                  <div className="flex flex-col items-center">
-                    <IconTile icon={Icon} className="size-12" />
-                    {i < STEPS.length - 1 && <span aria-hidden className="mt-2 w-px flex-1 bg-gradient-to-b from-brand/50 to-transparent" />}
+                <li key={title} className="@3xl:pr-8 @3xl:last:pr-0">
+                  <div className="flex items-center gap-3">
+                    {/* the <ol> already conveys the order, so the big numeral is decoration */}
+                    <span aria-hidden className="font-mono text-4xl leading-none font-semibold text-brand/30">
+                      {String(i + 1).padStart(2, '0')}
+                    </span>
+                    {i < STEPS.length - 1 && (
+                      <span aria-hidden className="hidden h-px flex-1 bg-gradient-to-r from-brand/40 to-transparent @3xl:block" />
+                    )}
                   </div>
-                  <div className="min-w-0 pt-1">
-                    <h3 className="flex items-center gap-2 text-base font-semibold">
-                      {/* the <ol> already conveys the order */}
-                      <span aria-hidden className="font-mono text-xs text-brand">
-                        {String(i + 1).padStart(2, '0')}
-                      </span>
-                      {title}
-                    </h3>
-                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{desc}</p>
-                  </div>
+                  <h3 className="mt-3 flex items-center gap-2 text-base font-semibold">
+                    <Icon aria-hidden className="size-5 shrink-0 text-brand" />
+                    {title}
+                  </h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{desc}</p>
                 </li>
               ))}
             </ol>
           </section>
 
-          <section className={cn(TILE, 'mt-6 flex flex-col @4xl:col-span-2')}>
+          <section className={cn(TILE, 'col-span-full mt-6')}>
             <h2 className="text-xl font-bold tracking-tight">适用场景</h2>
             <p className="mt-1.5 text-sm text-muted-foreground">选择一个场景，自动填入提示词模板</p>
-            <ul className="mt-5 flex flex-col gap-2">
-              {SCENES.map((sc) => (
-                <li key={sc.key}>
-                  <button
-                    type="button"
-                    onClick={() => pickScene(sc)}
-                    className="group flex w-full cursor-pointer items-center gap-3 rounded-2xl border bg-background/60 p-3 text-left transition-colors duration-200 outline-none hover:border-brand/50 hover:bg-brand/5 focus-visible:border-brand focus-visible:ring-4 focus-visible:ring-brand/40"
-                  >
-                    <IconTile icon={SCENE_ICONS[sc.key]} className="size-11" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold">{sc.label}</span>
-                      <span className="block text-xs text-muted-foreground">{sc.hint}</span>
-                    </span>
-                    <ArrowRight
-                      aria-hidden
-                      className="size-4 shrink-0 text-muted-foreground transition-all duration-300 group-hover:text-brand motion-safe:group-hover:translate-x-1"
-                    />
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <div className="mt-6 space-y-7">
+              <SceneGroup title="文字直接生成" badge="无需上传图片" scenes={TEXT_SCENES} onPick={pickScene} featured />
+              <SceneGroup title="编辑已有图片" badge="需上传图片" scenes={EDIT_SCENES} onPick={pickScene} />
+            </div>
           </section>
 
           {gallery.length > 0 && (
