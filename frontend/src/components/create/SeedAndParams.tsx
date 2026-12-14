@@ -1,20 +1,16 @@
 import { useEffect } from 'react'
-import { ChevronDown, Dices, History, RotateCcw } from 'lucide-react'
+import { Dices, History } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { useMe } from '@/hooks/useAuth'
 import { useServerSettings } from '@/hooks/useServerSettings'
-import { api, type ParamSpec } from '@/lib/api'
+import { api } from '@/lib/api'
 import { BRAND_FILL, cn, parseRatio } from '@/lib/utils'
 import { useApp } from '@/store/app'
 
-const RESOLUTION_PRESETS = [512, 768, 1024, 1280, 1536, 2048]
 /** The Resolution value the “2K” switch selects (output is ~4 MP). */
 export const HQ_RESOLUTION = 2048
 const FALLBACK_RESOLUTION = 1024
@@ -181,99 +177,5 @@ export function AspectRatioPicker({ disabled }: { disabled?: boolean }) {
         })}
       </div>
     </div>
-  )
-}
-
-export function SliderRow({
-  label,
-  value,
-  spec,
-  step,
-  disabled,
-  onChange,
-}: {
-  label: string
-  value: number
-  spec: ParamSpec | undefined
-  step: number
-  disabled?: boolean
-  onChange: (v: number) => void
-}) {
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between text-sm">
-        <Label>{label}</Label>
-        <span className="tabular-nums text-muted-foreground">{value}</span>
-      </div>
-      <Slider
-        value={[value]}
-        min={spec?.min ?? 0}
-        max={spec?.max ?? 1}
-        step={step}
-        disabled={disabled || !spec}
-        onValueChange={(v) => onChange(Array.isArray(v) ? v[0] : v)}
-      />
-    </div>
-  )
-}
-
-export const RESOLUTIONS_FOR = (res: ParamSpec | undefined) =>
-  RESOLUTION_PRESETS.filter(
-    (r) => res && r >= (res.min ?? 0) && r <= (res.max ?? Infinity) && r % (res.step ?? 1) === 0,
-  )
-
-export function AdvancedParams({ disabled }: { disabled?: boolean }) {
-  const { steps, cfg, denoise, resolution, setDraft } = useApp()
-  const hasImage = useApp((s) => !!s.uploadId) // text-to-image always starts from noise, so there is no denoise
-  const params = useModels().data?.params
-  const res = params?.resolution
-  const resolutions = RESOLUTIONS_FOR(res)
-  const defaults = useServerSettings().data?.default_params
-
-  return (
-    <Collapsible>
-      <div className="flex items-center justify-between">
-        <CollapsibleTrigger className="group flex items-center gap-1 text-sm font-medium">
-          <ChevronDown className="size-4 transition-transform group-data-[panel-open]:rotate-180" />
-          高级参数
-        </CollapsibleTrigger>
-        <Button
-          size="xs"
-          variant="ghost"
-          disabled={disabled || !defaults}
-          onClick={() => defaults && useApp.getState().applyDefaults(defaults)}
-        >
-          <RotateCcw /> 恢复默认
-        </Button>
-      </div>
-      <CollapsibleContent>
-        <div className="space-y-4 pt-3">
-          <SliderRow label="Steps" value={steps} spec={params?.steps} step={1} disabled={disabled} onChange={(v) => setDraft({ steps: v })} />
-          <SliderRow label="CFG" value={cfg} spec={params?.cfg} step={0.1} disabled={disabled} onChange={(v) => setDraft({ cfg: Math.round(v * 10) / 10 })} />
-          {hasImage && (
-            <SliderRow label="Denoise" value={denoise} spec={params?.denoise} step={0.05} disabled={disabled} onChange={(v) => setDraft({ denoise: Math.round(v * 100) / 100 })} />
-          )}
-          <div className="flex items-center justify-between">
-            <Label>Resolution</Label>
-            <Select
-              value={String(resolution)}
-              disabled={disabled || !res}
-              onValueChange={(v) => v && setDraft({ resolution: Number(v) })}
-            >
-              <SelectTrigger className="w-28">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {resolutions.map((r) => (
-                  <SelectItem key={r} value={String(r)}>
-                    {r}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-      </CollapsibleContent>
-    </Collapsible>
   )
 }

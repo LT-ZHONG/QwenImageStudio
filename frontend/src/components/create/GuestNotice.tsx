@@ -20,8 +20,7 @@ export function GuestNotice({
       <p className="flex items-start gap-2">
         <Globe className="mt-0.5 size-4 shrink-0 text-brand" />
         <span>
-          未登录用户的所有作品都将成为<strong>公开作品</strong>：上传的原图、提示词和生成结果会展示给所有人，
-          <strong>无私有的创作历史</strong>，也无法自行删除。想保留私有记录，请先
+          未登录用户的所有作品都将成为<strong>公开作品</strong>，想保留私有记录，请先
           <Link to="/register" state={{ from: '/' }} className="mx-1 underline">
             注册
           </Link>
@@ -29,7 +28,6 @@ export function GuestNotice({
           <Link to="/login" state={{ from: '/' }} className="mx-1 underline">
             登录
           </Link>
-          。
         </span>
       </p>
       <label className={cn('flex cursor-pointer items-center gap-2', disabled && 'cursor-not-allowed opacity-60')}>
