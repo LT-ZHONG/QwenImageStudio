@@ -26,7 +26,7 @@ export function VersionStrip({
   onSelect: (id: string) => void
   onCompare: (a: VersionSide, b: VersionSide) => void
 }) {
-  const { data: versions } = useVersions(task.source_id)
+  const { data: versions } = useVersions(task.source_id ?? undefined)
   if (!versions || versions.length < 2) return null
 
   const side = (v: Generation, i: number): VersionSide | null => {

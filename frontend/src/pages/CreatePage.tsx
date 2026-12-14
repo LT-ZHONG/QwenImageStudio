@@ -6,14 +6,14 @@ import { GuestNotice } from '@/components/create/GuestNotice'
 import { ImageUploader } from '@/components/create/ImageUploader'
 import { PromptEditor } from '@/components/create/PromptEditor'
 import { ResultPanel } from '@/components/create/ResultPanel'
-import { AdvancedParams, HqSwitch, SeedControl, useModels } from '@/components/create/SeedAndParams'
+import { AdvancedParams, AspectRatioPicker, HqSwitch, SeedControl, useModels } from '@/components/create/SeedAndParams'
 import { validateDraft } from '@/components/create/validate'
 import { QueueNotice } from '@/components/create/QueueNotice'
 import { Button } from '@/components/ui/button'
 import { api, isTerminal, type GenerationCreate } from '@/lib/api'
 import { useGeneration } from '@/hooks/useGeneration'
 import { useMe } from '@/hooks/useAuth'
-import { useApp } from '@/store/app'
+import { promptFor, useApp } from '@/store/app'
 
 export default function CreatePage() {
   const qc = useQueryClient()
@@ -31,16 +31,19 @@ export default function CreatePage() {
   }, [error, setActiveTaskId])
 
   const busy = !!task && !isTerminal(task.status)
+  // no picture = text-to-image: the server runs the other workflow, with a picture shape instead of denoise
+  const hasImage = !!app.uploadId
   const draft: GenerationCreate = {
-    upload_id: app.uploadId ?? '',
+    upload_id: app.uploadId,
     source_upload_id: app.originalUploadId,
-    prompt: app.prompt,
+    prompt: promptFor(app.prompt, hasImage),
     negative_prompt: app.negativePrompt,
     seed: app.seedMode === 'fixed' ? app.seed : null,
     steps: app.steps,
     cfg: app.cfg,
-    denoise: app.denoise,
+    denoise: hasImage ? app.denoise : 1,
     resolution: app.resolution,
+    aspect_ratio: hasImage ? null : app.aspectRatio,
   }
   const problem = validateDraft(draft, models)
 
@@ -73,6 +76,7 @@ export default function CreatePage() {
       <section className="w-full shrink-0 space-y-6 border-b p-4 lg:w-[26rem] lg:overflow-y-auto lg:border-r lg:border-b-0 lg:p-5">
         <ImageUploader disabled={busy} />
         <PromptEditor disabled={busy} canBrowseHistory={!isGuest} />
+        <AspectRatioPicker disabled={busy} />
         <SeedControl disabled={busy} lastSeed={task?.generation_params.seed} />
         <HqSwitch disabled={busy} />
         <AdvancedParams disabled={busy} />
@@ -85,7 +89,7 @@ export default function CreatePage() {
             onClick={submit}
           >
             {generate.isPending || busy ? <Loader2 className="animate-spin" /> : <Sparkles />}
-            {busy ? '生成中…' : '生成图片'}
+            {busy ? '生成中…' : hasImage ? '生成图片' : '文字生成图片'}
           </Button>
           <QueueNotice />
           <p className="text-center text-xs text-muted-foreground">AI 生图具有一定的随机性，并不能保证每次运行都严格按照要求出图</p>

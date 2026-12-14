@@ -13,7 +13,7 @@
 
 | 路径 | 说明 |
 |---|---|
-| `backend/` | FastAPI 应用、Alembic 迁移、测试；`workflows/` 为 ComfyUI API Workflow，`workflow_mapping.json` 为节点/参数映射 |
+| `backend/` | FastAPI 应用、Alembic 迁移、测试；`workflows/` 为 ComfyUI API Workflow，`workflow_mapping.json`（图生图）和 `workflow_mapping_t2i.json`（文生图，没有输入图时使用）为节点/参数映射 |
 | `frontend/` | Vite + React + TypeScript + Tailwind + shadcn/ui |
 | `deploy/` | systemd 单元模板、安装脚本、冒烟检查 |
 | `backend/storage/` | 运行期数据：`qwen_studio.db`、`input/`、`images/`、`thumbnails/`、`logs/`（不入库） |

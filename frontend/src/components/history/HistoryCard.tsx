@@ -31,12 +31,14 @@ export function HistoryCard({
               </span>
             </div>
           )}
-          <img
-            src={task.source.thumbnail_url}
-            alt="输入图片"
-            loading="lazy"
-            className="absolute bottom-2 left-2 size-14 rounded-lg border-2 border-white object-cover shadow"
-          />
+          {task.source && (
+            <img
+              src={task.source.thumbnail_url}
+              alt="输入图片"
+              loading="lazy"
+              className="absolute bottom-2 left-2 size-14 rounded-lg border-2 border-white object-cover shadow"
+            />
+          )}
           <StatusBadge status={task.status} className="absolute top-2 left-2" />
           {task.is_public && (
             <span title="已公开" className="absolute top-2 left-16 flex items-center gap-1 rounded-md bg-black/65 px-1.5 py-0.5 text-xs text-white">

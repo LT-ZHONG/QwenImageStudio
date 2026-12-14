@@ -39,9 +39,13 @@ export function HistoryDetail({
         ['公开作品',task.is_public ? `已公开 · ${formatTime(task.published_at)}` : '否'],
         ['模型', task.model],
         ['Seed', `${task.generation_params.seed}${task.generation_params.seed_mode === 'random' ? '（随机）' : ''}`],
-        ['Steps / CFG / Denoise', `${task.generation_params.steps} / ${task.generation_params.cfg} / ${task.generation_params.denoise}`],
+        task.upload
+          ? ['Steps / CFG / Denoise', `${task.generation_params.steps} / ${task.generation_params.cfg} / ${task.generation_params.denoise}`]
+          : ['Steps / CFG', `${task.generation_params.steps} / ${task.generation_params.cfg}`],
         ['Resolution', String(task.generation_params.resolution)],
-        ['输入图片', `${task.upload.original_name} · ${task.upload.width}×${task.upload.height} · ${formatBytes(task.upload.size_bytes)}`],
+        ...(task.upload
+          ? ([['输入图片', `${task.upload.original_name} · ${task.upload.width}×${task.upload.height} · ${formatBytes(task.upload.size_bytes)}`]] as [string, string | null][])
+          : ([['画面比例', task.generation_params.aspect_ratio ?? '—'], ['输入图片', '无（文字生成）']] as [string, string | null][])),
         ['结果图片', result ? `${result.width}×${result.height} · ${formatBytes(result.size_bytes)} · ${result.format.toUpperCase()}` : '—'],
         ['创建时间', formatTime(task.created_at)],
         ['完成时间', formatTime(task.completed_at)],
@@ -57,6 +61,7 @@ export function HistoryDetail({
           {task && (
             <div className="grid max-h-[92dvh] min-h-0 overflow-y-auto md:grid-cols-[1.3fr_1fr]">
               <div className="space-y-3 bg-muted/30 p-4">
+                {task.upload && (
                 <div className="inline-flex rounded-lg border bg-background p-0.5 text-sm">
                   {(
                     [
@@ -78,11 +83,14 @@ export function HistoryDetail({
                     </button>
                   ))}
                 </div>
+                )}
                 <div className="flex min-h-64 items-center justify-center">
-                  {view === 'compare' && result ? (
+                  {view === 'compare' && result && task.source ? (
                     <CompareSlider before={task.source.url} after={result.url} aspect={result.width / result.height} maxHeight="60dvh" />
-                  ) : view === 'input' || !result ? (
+                  ) : (view === 'input' || !result) && task.upload ? (
                     <img src={task.upload.url} alt="输入图片" className="max-h-[60dvh] max-w-full rounded object-contain" />
+                  ) : !result ? (
+                    <p className="text-sm text-muted-foreground">没有可显示的结果图片</p>
                   ) : (
                     <img src={result.url} alt="生成结果" className="max-h-[60dvh] max-w-full rounded object-contain" />
                   )}
@@ -131,7 +139,7 @@ export function HistoryDetail({
                   <Button size="sm" onClick={() => onReuse(task)}>
                     <Wand2 /> 复用参数
                   </Button>
-                  {onShowVersions && (
+                  {onShowVersions && task.source_id && (
                     <Button size="sm" variant="outline" onClick={() => onShowVersions(task)}>
                       <Layers /> 同原图的所有版本
                     </Button>

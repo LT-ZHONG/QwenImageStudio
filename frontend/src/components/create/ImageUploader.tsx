@@ -216,6 +216,7 @@ export function ImageUploader({ disabled }: { disabled?: boolean }) {
           </span>
           <span className="text-sm font-medium text-foreground">{dragging ? '松开以上传' : '点击、拖拽或粘贴图片'}</span>
           <span className="text-xs">PNG / JPG / WEBP · 最大 {formatBytes(MAX_BYTES)} · {MIN_EDGE}–{MAX_EDGE}px</span>
+          <span className="text-xs">没有图片也可以：直接输入描述，文字生成图片</span>
         </button>
       )}
       {editing && (

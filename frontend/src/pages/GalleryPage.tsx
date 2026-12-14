@@ -129,12 +129,14 @@ export default function GalleryPage() {
               >
                 <div className="relative aspect-square bg-muted/40">
                   <img src={c.images[0].thumbnail_url} alt="生成结果" loading="lazy" className="size-full object-cover" />
-                  <img
-                    src={c.source.thumbnail_url}
-                    alt="原图"
-                    loading="lazy"
-                    className="absolute bottom-2 left-2 size-14 rounded-lg border-2 border-white object-cover shadow"
-                  />
+                  {c.source && (
+                    <img
+                      src={c.source.thumbnail_url}
+                      alt="原图"
+                      loading="lazy"
+                      className="absolute bottom-2 left-2 size-14 rounded-lg border-2 border-white object-cover shadow"
+                    />
+                  )}
                 </div>
                 <p className="line-clamp-2 min-h-10 p-3 text-sm">{c.prompt}</p>
               </button>

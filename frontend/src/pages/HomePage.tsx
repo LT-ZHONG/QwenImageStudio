@@ -104,12 +104,14 @@ function WorkTile({
           生成结果
         </span>
         <div className="absolute inset-x-3 bottom-3 flex items-end gap-3">
-          <div className={cn('relative shrink-0 overflow-hidden rounded-xl border-2 border-white shadow-lg', large ? 'size-20' : 'size-12')}>
-            <img src={c.source.thumbnail_url} alt="原图" loading="lazy" className="size-full object-cover" />
-            <span aria-hidden className="absolute inset-x-0 bottom-0 bg-black/60 text-center text-xs leading-4 text-white">
-              原图
-            </span>
-          </div>
+          {c.source && (
+            <div className={cn('relative shrink-0 overflow-hidden rounded-xl border-2 border-white shadow-lg', large ? 'size-20' : 'size-12')}>
+              <img src={c.source.thumbnail_url} alt="原图" loading="lazy" className="size-full object-cover" />
+              <span aria-hidden className="absolute inset-x-0 bottom-0 bg-black/60 text-center text-xs leading-4 text-white">
+                原图
+              </span>
+            </div>
+          )}
           <p className={cn('line-clamp-2 min-w-0 text-left leading-snug text-white', large ? 'text-base' : 'text-xs')}>{c.prompt}</p>
         </div>
       </Link>

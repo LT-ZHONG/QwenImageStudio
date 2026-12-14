@@ -19,12 +19,14 @@ export function GroupCard({ group, onOpen }: { group: VersionGroup; onOpen: () =
             <span className="text-xs">暂无结果</span>
           </div>
         )}
-        <img
-          src={group.source.thumbnail_url}
-          alt="原图"
-          loading="lazy"
-          className="absolute bottom-2 left-2 size-14 rounded-lg border-2 border-white object-cover shadow"
-        />
+        {group.source && (
+          <img
+            src={group.source.thumbnail_url}
+            alt="原图"
+            loading="lazy"
+            className="absolute bottom-2 left-2 size-14 rounded-lg border-2 border-white object-cover shadow"
+          />
+        )}
         <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-black/65 px-2 py-0.5 text-xs text-white">
           <Layers className="size-3.5" /> {group.version_count} 个版本
         </span>

@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { api } from '@/lib/api'
 import { maskAreaLabel } from '@/lib/paint'
-import { useApp } from '@/store/app'
+import { promptFor, useApp } from '@/store/app'
 
 const MAX_LEN = 4000
 const markTemplates = (area: string) =>
@@ -16,6 +16,13 @@ const markTemplates = (area: string) =>
     ['移除', `移除${area}内的内容，用周围环境自然补全，${area.replace('区域', '')}之外的内容保持不变。`],
     ['修改', `将${area}内的……修改为……，${area.replace('区域', '')}之外的内容保持不变。`],
   ] as const
+const T2I_EXAMPLES = [
+  '一只在雪地里奔跑的柴犬，电影感光影，浅景深，毛发细节清晰。',
+  '清晨的江南水乡，薄雾、石桥与乌篷船，水墨风格。',
+  '赛博朋克风格的雨夜街头，霓虹灯招牌倒映在湿润的路面上，广角镜头。',
+  '极简风格的产品海报：一瓶香水放在白色大理石台面上，柔和侧光，干净的浅色背景。',
+  '一副红色春联，上联“万象更新”，下联“五福临门”，书法字体，纸张纹理清晰。',
+]
 const EXAMPLES = [
   '移除画面中的人物，保持背景环境、光照和构图自然一致。',
   '把背景替换成傍晚的海边，保持主体不变。',
@@ -25,7 +32,9 @@ const EXAMPLES = [
 ]
 
 export function PromptEditor({ disabled, canBrowseHistory = true }: { disabled?: boolean; canBrowseHistory?: boolean }) {
-  const prompt = useApp((s) => s.prompt)
+  const hasImage = useApp((s) => !!s.uploadId)
+  // the seeded edit instruction is meaningless without a picture, so text-to-image shows an empty box
+  const prompt = useApp((s) => promptFor(s.prompt, !!s.uploadId))
   const negative = useApp((s) => s.negativePrompt)
   const setDraft = useApp((s) => s.setDraft)
   const marked = useApp((s) => !!s.originalUploadId)
@@ -61,7 +70,7 @@ export function PromptEditor({ disabled, canBrowseHistory = true }: { disabled?:
         maxLength={MAX_LEN}
         disabled={disabled}
         onChange={(e) => setDraft({ prompt: e.target.value })}
-        placeholder="描述你想如何编辑这张图片（支持中文和英文）"
+        placeholder={hasImage ? '描述你想如何编辑这张图片（支持中文和英文）' : '描述你想生成的画面（支持中文和英文）；也可以上传图片进行编辑'}
         className="min-h-32 resize-y focus-visible:border-brand focus-visible:ring-brand/30"
       />
       <div className="flex justify-end text-xs text-muted-foreground">
@@ -108,7 +117,7 @@ export function PromptEditor({ disabled, canBrowseHistory = true }: { disabled?:
       )}
 
       <div className="flex flex-wrap gap-1.5">
-        {EXAMPLES.map((ex) => (
+        {(hasImage ? EXAMPLES : T2I_EXAMPLES).map((ex) => (
           <button
             key={ex}
             disabled={disabled}

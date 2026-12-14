@@ -41,6 +41,8 @@ export interface GenerationParams {
   denoise: number
   resolution: number
   seed_mode: 'random' | 'fixed'
+  /** text-to-image tasks only */
+  aspect_ratio?: string | null
 }
 
 export interface User {
@@ -83,16 +85,18 @@ export interface PublicGeneration {
   model: string
   generation_params: GenerationParams
   published_at: string
-  source: PublicUpload
+  /** null for text-to-image works (nothing was uploaded) */
+  source: PublicUpload | null
   images: ImageAsset[]
 }
 
 export interface Generation {
   id: string
   prompt_id: string | null
-  upload_id: string
+  /** null for text-to-image tasks */
+  upload_id: string | null
   /** Clean original this version belongs to (== upload_id unless upload_id is a marked-up copy). */
-  source_id: string
+  source_id: string | null
   prompt: string
   negative_prompt: string
   model: string
@@ -105,14 +109,15 @@ export interface Generation {
   created_at: string
   started_at: string | null
   completed_at: string | null
-  upload: Upload
-  source: Upload
+  upload: Upload | null
+  source: Upload | null
   images: ImageAsset[]
 }
 
 export interface VersionGroup {
+  /** the original's id, or the task's own id for a text-to-image task */
   source_id: string
-  source: Upload
+  source: Upload | null
   version_count: number
   succeeded_count: number
   latest: Generation
@@ -137,6 +142,9 @@ export interface ModelsInfo {
   model: string
   files: Record<string, string>
   params: Record<'resolution' | 'steps' | 'cfg' | 'denoise' | 'seed', ParamSpec>
+  /** text-to-image picture shapes, e.g. "16:9" */
+  aspect_ratios: string[]
+  default_aspect_ratio: string | null
 }
 
 export interface ComfyStatus {
@@ -147,7 +155,8 @@ export interface ComfyStatus {
 }
 
 export interface GenerationCreate {
-  upload_id: string
+  /** null = text-to-image (no input picture) */
+  upload_id: string | null
   source_upload_id?: string | null
   prompt: string
   negative_prompt: string
@@ -156,6 +165,7 @@ export interface GenerationCreate {
   cfg: number
   denoise: number
   resolution: number
+  aspect_ratio?: string | null
 }
 
 export type ThemeSetting = 'light' | 'dark' | 'system'

@@ -30,7 +30,9 @@ export function PublicDetail({
   /** admins only: delete the case and its files (moderation) */
   onRemove?: (c: PublicGeneration) => void
 }) {
-  const [view, setView] = useState<View>('compare')
+  const [picked, setView] = useState<View>('compare')
+  const source = item?.source ?? null
+  const view: View = source ? picked : 'result' // text-to-image works have no original to compare with
   const result = item?.images[0]
   const p = item?.generation_params
 
@@ -44,6 +46,7 @@ export function PublicDetail({
         {item && result && p && (
           <div className="grid max-h-[92dvh] min-h-0 overflow-y-auto md:grid-cols-[1.3fr_1fr]">
             <div className="space-y-3 bg-muted/30 p-4">
+              {source && (
               <div className="inline-flex rounded-lg border bg-background p-0.5 text-sm">
                 {VIEWS.map(([v, label]) => (
                   <button
@@ -55,12 +58,13 @@ export function PublicDetail({
                   </button>
                 ))}
               </div>
+              )}
               <div className="flex min-h-64 items-center justify-center">
-                {view === 'compare' ? (
-                  <CompareSlider before={item.source.url} after={result.url} aspect={result.width / result.height} maxHeight="60dvh" />
+                {view === 'compare' && source ? (
+                  <CompareSlider before={source.url} after={result.url} aspect={result.width / result.height} maxHeight="60dvh" />
                 ) : (
                   <img
-                    src={view === 'original' ? item.source.url : result.url}
+                    src={view === 'original' && source ? source.url : result.url}
                     alt={view === 'original' ? '原图' : '生成结果'}
                     className="max-h-[60dvh] max-w-full rounded object-contain"
                   />
@@ -92,8 +96,11 @@ export function PublicDetail({
                   [
                     ['模型', item.model],
                     ['Seed', String(p.seed)],
-                    ['Steps / CFG / Denoise', `${p.steps} / ${p.cfg} / ${p.denoise}`],
+                    source
+                      ? ['Steps / CFG / Denoise', `${p.steps} / ${p.cfg} / ${p.denoise}`]
+                      : ['Steps / CFG', `${p.steps} / ${p.cfg}`],
                     ['Resolution', String(p.resolution)],
+                    ...(p.aspect_ratio ? ([['画面比例', p.aspect_ratio]] as [string, string][]) : []),
                     ['发布时间', formatTime(item.published_at)],
                   ] as [string, string][]
                 ).map(([k, v]) => (

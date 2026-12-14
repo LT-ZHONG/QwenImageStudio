@@ -6,6 +6,9 @@ export type ThemeMode = 'light' | 'dark' | 'system'
 
 export const DEFAULT_PROMPT = '移除画面中的人物，保持背景环境、光照和构图自然一致。'
 
+/** The seeded edit instruction means nothing without a picture, so a text-to-image request starts empty. */
+export const promptFor = (prompt: string, hasImage: boolean) => (!hasImage && prompt === DEFAULT_PROMPT ? '' : prompt)
+
 interface Draft {
   prompt: string
   negativePrompt: string
@@ -15,6 +18,8 @@ interface Draft {
   cfg: number
   denoise: number
   resolution: number
+  /** text-to-image only: the picture shape, e.g. "2:3" */
+  aspectRatio: string
 }
 
 export type ReusableParams = Pick<Generation, 'prompt' | 'negative_prompt' | 'generation_params'>
@@ -63,6 +68,7 @@ export const useApp = create<AppState>()(
       cfg: 1,
       denoise: 1,
       resolution: 1024,
+      aspectRatio: '2:3',
 
       setDraft: (patch) => set(patch),
       setTheme: (theme) => set({ theme }),
@@ -84,7 +90,8 @@ export const useApp = create<AppState>()(
           defaultsApplied: true,
         }),
       reuseParams: (g, opts) =>
-        set({
+        set((s) => ({
+          aspectRatio: g.generation_params.aspect_ratio ?? s.aspectRatio,
           prompt: g.prompt,
           negativePrompt: g.negative_prompt,
           steps: g.generation_params.steps,
@@ -94,7 +101,7 @@ export const useApp = create<AppState>()(
           ...(opts?.keepSeed
             ? { seedMode: 'fixed' as const, seed: g.generation_params.seed }
             : { seedMode: g.generation_params.seed_mode }),
-        }),
+        })),
     }),
     { name: 'qwen-image-studio', version: 1 },
   ),

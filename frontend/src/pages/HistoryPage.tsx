@@ -90,7 +90,7 @@ export default function HistoryPage() {
     const st = useApp.getState()
     st.reuseParams(t, { keepSeed: true })
     st.setUploadId(t.upload_id)
-    if (t.source_id !== t.upload_id) {
+    if (t.upload_id && t.source_id && t.source_id !== t.upload_id) {
       // the input was a marked-up copy: keep the link to the clean original so new versions join this history
       const colors = MARK_COLORS.map((c) => c.name).filter((n) => t.prompt.includes(n))
       st.setMarkedUpload(t.upload_id, t.source_id, colors)
@@ -201,7 +201,7 @@ export default function HistoryPage() {
         onTogglePublic={me?.role === 'admin' && !publish.isPending ? (t, next) => publish.mutate({ t, next }) : undefined}
         onShowVersions={sourceId ? undefined : (t) => {
           setSelectedId(null)
-          setSourceId(t.source_id)
+          setSourceId(t.source_id ?? t.id)
         }}
       />
       <DeleteConfirm

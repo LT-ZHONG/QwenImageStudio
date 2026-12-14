@@ -6,7 +6,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { isTerminal, type Generation, type ImageAsset } from '@/lib/api'
 import { formatBytes, formatTime, STATUS_LABEL } from '@/lib/format'
 import { SCENES, SCENE_ICONS, type Scene } from '@/lib/scenes'
-import { cn } from '@/lib/utils'
+import { cn, parseRatio } from '@/lib/utils'
 import { useApp } from '@/store/app'
 import { CompareSlider } from './CompareSlider'
 import { PreviewDialog } from './PreviewDialog'
@@ -25,7 +25,19 @@ function ProgressView({ task, onCancel }: { task: Generation; onCancel: () => vo
   return (
     <div className="mx-auto w-full max-w-xl space-y-4">
       <div className="relative overflow-hidden rounded-xl border bg-muted/30">
-        <img src={task.upload.url} alt="输入图片" className="mx-auto max-h-[55dvh] object-contain opacity-40 blur-[2px]" />
+        {task.upload ? (
+          <img src={task.upload.url} alt="输入图片" className="mx-auto max-h-[55dvh] object-contain opacity-40 blur-[2px]" />
+        ) : (
+          // text-to-image: an empty canvas in the shape being generated
+          <div
+            aria-hidden
+            className="mx-auto bg-muted/60"
+            style={{
+              aspectRatio: parseRatio(task.generation_params.aspect_ratio).join(' / '),
+              width: `min(100%, calc(55dvh * ${parseRatio(task.generation_params.aspect_ratio).join(' / ')}))`,
+            }}
+          />
+        )}
         {/* sheen sweeping over the blurred source image; hidden when the user prefers reduced motion */}
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="absolute inset-y-0 left-0 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-brand/20 to-transparent motion-safe:animate-[shimmer_2s_linear_infinite] motion-reduce:hidden" />
@@ -80,7 +92,9 @@ function EmptyState() {
         <Sparkles aria-hidden className="size-8" />
       </span>
       <p className="text-lg font-medium text-foreground">生成结果会显示在这里</p>
-      <p className="max-w-sm text-sm">上传一张图片，输入编辑指令，然后点击「生成图片」。</p>
+      <p className="max-w-sm text-sm">
+        上传一张图片并输入编辑指令；或者不上传图片，直接描述想要的画面，让它凭空画出来。
+      </p>
       <div className="mt-2 flex max-w-md flex-col items-center gap-2">
         <p className="text-xs">或者从一个场景开始</p>
         <div className="flex flex-wrap justify-center gap-2">
@@ -110,8 +124,11 @@ function Details({ task }: { task: Generation }) {
   const rows: [string, string][] = [
     ['模型', task.model],
     ['Seed', `${p.seed}${p.seed_mode === 'random' ? '（随机）' : ''}`],
-    ['Steps / CFG / Denoise', `${p.steps} / ${p.cfg} / ${p.denoise}`],
+    task.upload
+      ? ['Steps / CFG / Denoise', `${p.steps} / ${p.cfg} / ${p.denoise}`]
+      : ['Steps / CFG', `${p.steps} / ${p.cfg}`],
     ['Resolution', String(p.resolution)],
+    ...(p.aspect_ratio ? ([['画面比例', p.aspect_ratio]] as [string, string][]) : []),
     ['创建时间', formatTime(task.created_at)],
     ['完成时间', formatTime(task.completed_at)],
   ]
@@ -204,9 +221,11 @@ export function ResultPanel({
   return (
     <div className="mx-auto w-full max-w-3xl space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant={compare ? 'default' : 'outline'} onClick={() => setCompare((v) => !v)}>
-          <Columns2 /> 对比原图
-        </Button>
+        {task.source && (
+          <Button size="sm" variant={compare ? 'default' : 'outline'} onClick={() => setCompare((v) => !v)}>
+            <Columns2 /> 对比原图
+          </Button>
+        )}
         <Button size="sm" variant="outline" onClick={() => setPreview(main)}>
           <Maximize2 /> 全屏预览
         </Button>
@@ -222,7 +241,7 @@ export function ResultPanel({
         </span>
       </div>
 
-      {compare ? (
+      {compare && task.source ? (
         <div className="flex justify-center rounded-xl border bg-muted/30">
           <CompareSlider before={task.source.url} after={main.url} aspect={main.width / main.height} />
         </div>

@@ -34,6 +34,7 @@ export function PreviewDialog({
         {image && (
           <div id="preview-surface" className="flex min-h-0 flex-1 flex-col bg-black">
             <div className="flex items-center gap-2 p-3">
+              {task.source && (
               <div className="inline-flex rounded-lg bg-white/10 p-0.5 text-sm">
                 {(['result', 'compare'] as const).map((m) => (
                   <button
@@ -45,6 +46,7 @@ export function PreviewDialog({
                   </button>
                 ))}
               </div>
+              )}
               <span className="ml-2 text-xs text-white/60">
                 {image.width}×{image.height}
               </span>
@@ -66,7 +68,7 @@ export function PreviewDialog({
               </div>
             </div>
             <div className="flex min-h-0 flex-1 items-center justify-center p-3 pt-0">
-              {mode === 'result' ? (
+              {mode === 'result' || !task.source ? (
                 <img src={image.url} alt="生成结果" className="max-h-full max-w-full object-contain" />
               ) : (
                 <CompareSlider

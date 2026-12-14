@@ -11,7 +11,7 @@ import { Switch } from '@/components/ui/switch'
 import { useMe } from '@/hooks/useAuth'
 import { useServerSettings } from '@/hooks/useServerSettings'
 import { api, type ParamSpec } from '@/lib/api'
-import { BRAND_FILL, cn } from '@/lib/utils'
+import { BRAND_FILL, cn, parseRatio } from '@/lib/utils'
 import { useApp } from '@/store/app'
 
 const RESOLUTION_PRESETS = [512, 768, 1024, 1280, 1536, 2048]
@@ -131,6 +131,59 @@ export function HqSwitch({ disabled }: { disabled?: boolean }) {
   )
 }
 
+const NO_RATIOS: string[] = []
+
+/** Text-to-image only (no input picture): the output shape. With a picture the output follows that picture. */
+export function AspectRatioPicker({ disabled }: { disabled?: boolean }) {
+  const hasImage = useApp((s) => !!s.uploadId)
+  const aspectRatio = useApp((s) => s.aspectRatio)
+  const setDraft = useApp((s) => s.setDraft)
+  const info = useModels().data
+  const ratios = info?.aspect_ratios ?? NO_RATIOS
+
+  // a saved choice the server no longer offers falls back to its default
+  useEffect(() => {
+    if (info && ratios.length && !ratios.includes(aspectRatio)) setDraft({ aspectRatio: info.default_aspect_ratio ?? ratios[0] })
+  }, [info, ratios, aspectRatio, setDraft])
+
+  if (hasImage || !ratios.length) return null
+  return (
+    <div className="space-y-2">
+      <Label id="aspect-label">画面比例</Label>
+      <div role="radiogroup" aria-labelledby="aspect-label" className="grid grid-cols-4 gap-2">
+        {ratios.map((r) => {
+          const [w, h] = parseRatio(r)
+          const on = r === aspectRatio
+          const box = 22 // px of the longer side of the little preview
+          return (
+            <button
+              key={r}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              disabled={disabled}
+              onClick={() => setDraft({ aspectRatio: r })}
+              className={cn(
+                'flex flex-col items-center gap-1 rounded-lg border px-1 py-1.5 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none disabled:opacity-50',
+                on ? 'border-brand bg-brand/10 text-foreground' : 'text-muted-foreground hover:border-brand/50',
+              )}
+            >
+              <span className="flex size-6 items-center justify-center">
+                <span
+                  aria-hidden
+                  className="rounded-[3px] border-2 border-current"
+                  style={{ width: w >= h ? box : (box * w) / h, height: h >= w ? box : (box * h) / w }}
+                />
+              </span>
+              {r}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 export function SliderRow({
   label,
   value,
@@ -171,6 +224,7 @@ export const RESOLUTIONS_FOR = (res: ParamSpec | undefined) =>
 
 export function AdvancedParams({ disabled }: { disabled?: boolean }) {
   const { steps, cfg, denoise, resolution, setDraft } = useApp()
+  const hasImage = useApp((s) => !!s.uploadId) // text-to-image always starts from noise, so there is no denoise
   const params = useModels().data?.params
   const res = params?.resolution
   const resolutions = RESOLUTIONS_FOR(res)
@@ -196,7 +250,9 @@ export function AdvancedParams({ disabled }: { disabled?: boolean }) {
         <div className="space-y-4 pt-3">
           <SliderRow label="Steps" value={steps} spec={params?.steps} step={1} disabled={disabled} onChange={(v) => setDraft({ steps: v })} />
           <SliderRow label="CFG" value={cfg} spec={params?.cfg} step={0.1} disabled={disabled} onChange={(v) => setDraft({ cfg: Math.round(v * 10) / 10 })} />
-          <SliderRow label="Denoise" value={denoise} spec={params?.denoise} step={0.05} disabled={disabled} onChange={(v) => setDraft({ denoise: Math.round(v * 100) / 100 })} />
+          {hasImage && (
+            <SliderRow label="Denoise" value={denoise} spec={params?.denoise} step={0.05} disabled={disabled} onChange={(v) => setDraft({ denoise: Math.round(v * 100) / 100 })} />
+          )}
           <div className="flex items-center justify-between">
             <Label>Resolution</Label>
             <Select
