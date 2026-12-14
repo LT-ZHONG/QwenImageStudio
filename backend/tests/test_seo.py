@@ -41,8 +41,8 @@ def head(html: str) -> str:
 async def test_home_page_has_title_description_and_share_image(site):
     c, _ = site
     h = head((await c.get("/")).text)
-    assert "<title>Qwen Image Studio — 免费 AI 图片编辑工具</title>" in h
-    assert "上传图片，用一句话描述修改" in h
+    assert "<title>Qwen Image Studio — 免费 AI 图片生成与编辑工具</title>" in h
+    assert "输入文字就能生成图片，或上传图片、用一句话描述修改" in h
     assert '<link rel="canonical" href="https://studio.test/" />' in h
     assert '<meta property="og:image" content="https://studio.test/og-cover.png" />' in h
     assert '<meta property="og:image:width" content="1200" />' in h
@@ -65,6 +65,16 @@ async def test_a_public_work_gets_its_own_preview(site):
     assert f'content="https://studio.test/api/v1/assets/{image}/file"' in h
     assert f'<link rel="canonical" href="https://studio.test/gallery?id={task["id"]}" />' in h
     assert h.count("<title>") == 1  # nothing from the old block survived
+
+
+async def test_a_text_to_image_work_is_not_described_as_an_edit(site):
+    c, app = site
+    async with new_client(app) as v:
+        r = await v.post("/generations", json={"prompt": "雪地里的柴犬"})
+        task = await finish(v, r.json()["id"])
+    h = head((await c.get(f"/gallery?id={task['id']}")).text)
+    assert "雪地里的柴犬 由 Qwen Image 生成。" in h
+    assert "逐像素对比" not in h  # there is no original to compare with
 
 
 async def test_unknown_or_private_pages_fall_back_gracefully(site):

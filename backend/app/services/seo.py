@@ -15,12 +15,12 @@ from app.models import GenerationTask
 BLOCK_START = "<!--seo:start-->"
 BLOCK_END = "<!--seo:end-->"
 SITE = "Qwen Image Studio"
-DEFAULT_TITLE = "Qwen Image Studio — 免费 AI 图片编辑工具"
+DEFAULT_TITLE = "Qwen Image Studio — 免费 AI 图片生成与编辑工具"
 DEFAULT_DESC = (
-    "上传图片，用一句话描述修改，几秒得到结果。适合博客配图、社交帖子、概念艺术和产品模型，"
-    "可与原图逐像素对比，无需注册即可使用。"
+    "输入文字就能生成图片，或上传图片、用一句话描述修改，几秒得到结果。适合博客配图、社交帖子、概念艺术和产品模型，"
+    "编辑时可与原图逐像素对比，无需注册即可使用。"
 )
-KEYWORDS = "AI 图片编辑,以图修图,在线修图,免费修图工具,博客配图,社交配图,概念艺术,产品模型,Qwen Image"
+KEYWORDS = "AI 图片生成,AI 文生图,AI 图片编辑,以图修图,在线修图,免费修图工具,博客配图,社交配图,概念艺术,产品模型,Qwen Image"
 # pages that exist for the browser but are not useful in a search result
 PRIVATE = {"login", "register", "history", "settings"}
 _API = "/api/v1"
@@ -86,7 +86,9 @@ async def _work_meta(sf, base: str, task_id: str) -> Meta | None:
     prompt = " ".join(t.prompt.split())
     return Meta(
         title=f"{_clip(prompt, 40)} — {SITE}",
-        description=f"{_clip(prompt, 110)} 由 Qwen Image 编辑生成，可与原图逐像素对比。",
+        description=f"{_clip(prompt, 110)} 由 Qwen Image 生成。"
+        if t.source_id is None  # text-to-image: there is no original to compare with
+        else f"{_clip(prompt, 110)} 由 Qwen Image 编辑生成，可与原图逐像素对比。",
         path=f"/gallery?id={t.id}",
         image=f"{base}{_API}/assets/{img.id}/file",
         image_size=(img.width, img.height),
@@ -103,7 +105,7 @@ async def meta_for(request: Request, path: str, base: str) -> Meta:
                 return meta
         return Meta(
             title=f"公开作品 — {SITE}",
-            description=f"看看别人用 Qwen Image Studio 做出来的图片编辑效果，点击即可查看原图与结果的逐像素对比。",
+            description="看看别人用 Qwen Image Studio 生成和编辑的图片作品，点击即可查看提示词与参数；编辑类作品还能查看原图与结果的逐像素对比。",
             path="/gallery",
         )
     if path in ("", "/"):
