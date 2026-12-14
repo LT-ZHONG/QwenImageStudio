@@ -22,7 +22,11 @@ async def cleanup_orphan_uploads(
 ) -> int:
     cutoff = datetime.now(UTC) - timedelta(hours=older_than_hours)
     async with sf() as s:
-        used = select(GenerationTask.upload_id).union(select(GenerationTask.source_id))
+        # text-to-image tasks have NULL here, and one NULL in a NOT IN list makes the whole test unknown
+        used = (
+            select(GenerationTask.upload_id).where(GenerationTask.upload_id.is_not(None))
+            .union(select(GenerationTask.source_id).where(GenerationTask.source_id.is_not(None)))
+        )
         rows = (
             await s.scalars(select(UploadAsset).where(UploadAsset.id.not_in(used), UploadAsset.created_at < cutoff))
         ).all()

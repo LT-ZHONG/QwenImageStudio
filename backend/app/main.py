@@ -50,13 +50,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         hub = EventHub()
         workflows = WorkflowManager(settings.mapping_file)
+        t2i_workflows = WorkflowManager(settings.t2i_mapping_file)
         tasks = TaskManager(
             sf, comfy, workflows, storage, hub, settings.task_timeout, settings.max_active_tasks,
-            settings.max_active_per_user,
+            settings.max_active_per_user, t2i_workflows=t2i_workflows,
         )
         for name, value in dict(
             settings=settings, storage=storage, session_factory=sf, comfy=comfy,
-            hub=hub, workflows=workflows, tasks=tasks,
+            hub=hub, workflows=workflows, t2i_workflows=t2i_workflows, tasks=tasks,
             limiters=auth.make_limiters(settings.guest_uploads_per_hour),
         ).items():
             setattr(app.state, name, value)

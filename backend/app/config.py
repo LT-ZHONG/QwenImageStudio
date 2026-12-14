@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     storage_dir: Path = BACKEND_DIR / "storage"
     database_path: Path | None = None  # default: <storage_dir>/qwen_studio.db
     mapping_file: Path = BACKEND_DIR / "workflow_mapping.json"
+    t2i_mapping_file: Path = BACKEND_DIR / "workflow_mapping_t2i.json"  # used when a request has no input image
     max_active_tasks: int = 5  # queued + running tasks allowed at once; more are rejected with 429
     max_active_per_user: int = 3  # same, per user, so one account cannot fill the whole queue
     allow_registration: bool = True  # kill switch for open sign-up

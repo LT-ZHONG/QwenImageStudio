@@ -63,10 +63,11 @@ class GenerationTask(Base):
     # Showcase flag: set by an admin on their own tasks, or automatically on a visitor's free creation.
     is_public: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", index=True)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    upload_id: Mapped[str] = mapped_column(ForeignKey("upload_assets.id"))
+    # Both NULL for text-to-image tasks (no input image).
+    upload_id: Mapped[str | None] = mapped_column(ForeignKey("upload_assets.id"))
     # The clean original this version was made from. Equals upload_id unless upload_id is a marked-up
     # copy (local repaint). All tasks sharing a source_id form one version history.
-    source_id: Mapped[str] = mapped_column(ForeignKey("upload_assets.id"), index=True)
+    source_id: Mapped[str | None] = mapped_column(ForeignKey("upload_assets.id"), index=True)
     prompt: Mapped[str] = mapped_column(Text)
     negative_prompt: Mapped[str] = mapped_column(Text, default="")
     model: Mapped[str] = mapped_column(String(64))
@@ -78,8 +79,8 @@ class GenerationTask(Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    upload: Mapped[UploadAsset] = relationship(lazy="joined", foreign_keys=[upload_id])
-    source: Mapped[UploadAsset] = relationship(lazy="joined", foreign_keys=[source_id])
+    upload: Mapped[UploadAsset | None] = relationship(lazy="joined", foreign_keys=[upload_id])
+    source: Mapped[UploadAsset | None] = relationship(lazy="joined", foreign_keys=[source_id])
     images: Mapped[list["ImageAsset"]] = relationship(
         back_populates="task", lazy="selectin", cascade="all, delete-orphan", order_by="ImageAsset.created_at"
     )

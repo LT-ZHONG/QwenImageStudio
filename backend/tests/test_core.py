@@ -9,7 +9,7 @@ from app.services.storage import Storage, StorageError
 from app.services.workflow_manager import WorkflowManager
 
 KW = dict(
-    comfy_image="a.png", prompt="p", negative_prompt="n", seed=7, steps=20, cfg=1.0, denoise=0.9, resolution=768
+    image="a.png", prompt="p", negative_prompt="n", seed=7, steps=20, cfg=1.0, denoise=0.9, resolution=768
 )
 
 

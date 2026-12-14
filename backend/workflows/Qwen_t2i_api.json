@@ -1,0 +1,137 @@
+{
+  "13": {
+    "inputs": {
+      "aspect_ratio": "2:3 (Portrait Photo)",
+      "megapixels": 4,
+      "multiple": 8
+    },
+    "class_type": "ResolutionSelector",
+    "_meta": {
+      "title": "Resolution Selector"
+    }
+  },
+  "461": {
+    "inputs": {
+      "filename_prefix": "Qwen",
+      "format": "png",
+      "format.bit_depth": "8-bit",
+      "format.input_color_space": "sRGB",
+      "images": [
+        "475",
+        0
+      ]
+    },
+    "class_type": "SaveImageAdvanced",
+    "_meta": {
+      "title": "Save Image (Advanced)"
+    }
+  },
+  "470": {
+    "inputs": {
+      "unet_name": "qwen_image_2.1_int8_convrot.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "Load Diffusion Model"
+    }
+  },
+  "471": {
+    "inputs": {
+      "prompt": "高端轻奢卧室写真｜超写实摄影\n\n摄影风格\n超写实人像摄影，高端商业内衣写真，轻奢卧室私房摄影，柔和浪漫的生活方式写真，真实数码相机拍摄效果。画面采用温暖、明亮、低对比度的奶油色调，展现优雅成熟、柔美自然、略带慵懒的女性气质。\n\n人物身份与面部\n一位约25岁的成年东亚女性模特，五官精致，脸型为自然修长的小鹅蛋脸。额头饱满，颧骨柔和，面颊自然圆润，下颌线细腻，下巴略尖但不夸张。\n深棕色杏仁眼，自然平行双眼皮，眼尾微微上扬，细长纤密的睫毛，清晰柔和的深棕色眉毛。鼻梁挺直流畅，鼻尖小巧圆润，唇形饱满自然，上唇唇峰细致，下唇稍丰满。\n人物直视镜头，双眼自然放松，表情平静，嘴唇轻轻闭合，不露齿，面部带有轻微慵懒感。",
+      "negative_prompt": "",
+      "resolution": 1024,
+      "clip": [
+        "472",
+        0
+      ]
+    },
+    "class_type": "TextEncodeQwenImage21",
+    "_meta": {
+      "title": "Text Encode Qwen Image 2.1"
+    }
+  },
+  "472": {
+    "inputs": {
+      "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+      "type": "qwen_image",
+      "device": "default"
+    },
+    "class_type": "CLIPLoader",
+    "_meta": {
+      "title": "Load CLIP"
+    }
+  },
+  "473": {
+    "inputs": {
+      "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Load VAE"
+    }
+  },
+  "474": {
+    "inputs": {
+      "width": [
+        "13",
+        0
+      ],
+      "height": [
+        "13",
+        1
+      ],
+      "batch_size": 1
+    },
+    "class_type": "EmptyLatentImage",
+    "_meta": {
+      "title": "Empty Latent Image"
+    }
+  },
+  "475": {
+    "inputs": {
+      "samples": [
+        "476",
+        0
+      ],
+      "vae": [
+        "473",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "VAE Decode"
+    }
+  },
+  "476": {
+    "inputs": {
+      "seed": 437835502181261,
+      "steps": 25,
+      "cfg": 1,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1,
+      "model": [
+        "470",
+        0
+      ],
+      "positive": [
+        "471",
+        0
+      ],
+      "negative": [
+        "471",
+        1
+      ],
+      "latent_image": [
+        "474",
+        0
+      ]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "KSampler"
+    }
+  }
+}

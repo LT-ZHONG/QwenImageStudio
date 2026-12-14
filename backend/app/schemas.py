@@ -8,6 +8,9 @@ from app.services.workflow_manager import WorkflowManager
 
 _wm = WorkflowManager(get_settings().mapping_file)
 _L = {k: _wm.limits(k) for k in ("resolution", "seed", "steps", "cfg", "denoise")}
+_t2i = WorkflowManager(get_settings().t2i_mapping_file)
+ASPECT_RATIOS = list(_t2i.aspect_ratios)
+DEFAULT_ASPECT_RATIO = _t2i.default_aspect_ratio
 
 TaskStatus = Literal["queued", "submitting", "running", "cancelling", "succeeded", "failed", "cancelled"]
 TERMINAL = {"succeeded", "failed", "cancelled"}
@@ -57,6 +60,8 @@ class ModelsOut(BaseModel):
     model: str
     files: dict[str, str]
     params: dict[str, dict]
+    aspect_ratios: list[str] = []  # text-to-image only
+    default_aspect_ratio: str | None = None
 
 
 # ---- uploads ---------------------------------------------------------------
@@ -80,6 +85,7 @@ class GenerationParams(BaseModel):
     denoise: float = Field(ge=_L["denoise"].min, le=_L["denoise"].max)
     resolution: int = Field(ge=int(_L["resolution"].min), le=int(_L["resolution"].max))
     seed_mode: Literal["random", "fixed"] = "fixed"
+    aspect_ratio: str | None = None  # set only for text-to-image tasks
 
     @model_validator(mode="after")
     def _step_multiple(self):
@@ -90,7 +96,7 @@ class GenerationParams(BaseModel):
 
 
 class GenerationCreate(BaseModel):
-    upload_id: str
+    upload_id: str | None = Field(default=None, description="为空 = 文生图（没有输入图）")
     source_upload_id: str | None = Field(
         default=None, description="upload_id 是标记过的副本时，对应的干净原图；用于把多个版本归到同一原图"
     )
@@ -104,10 +110,20 @@ class GenerationCreate(BaseModel):
         default=_L["resolution"].default, ge=int(_L["resolution"].min), le=int(_L["resolution"].max)
     )
 
+    aspect_ratio: str | None = Field(default=None, description="仅文生图使用；为空则用默认比例")
+
     @model_validator(mode="after")
     def _check(self):
         if not self.prompt.strip():
             raise ValueError("提示词不能为空")
+        if self.upload_id is None:
+            if self.source_upload_id:
+                raise ValueError("文生图不能指定 source_upload_id")
+            self.aspect_ratio = self.aspect_ratio or DEFAULT_ASPECT_RATIO
+            if self.aspect_ratio not in ASPECT_RATIOS:
+                raise ValueError(f"aspect_ratio 必须是 {', '.join(ASPECT_RATIOS)} 之一")
+        else:
+            self.aspect_ratio = None  # the output size follows the input image
         step = int(_L["resolution"].step or 1)
         if self.resolution % step:
             raise ValueError(f"resolution 必须是 {step} 的倍数")
@@ -133,8 +149,8 @@ class ImageAssetOut(ORM):
 class GenerationOut(ORM):
     id: str
     prompt_id: str | None
-    upload_id: str
-    source_id: str
+    upload_id: str | None
+    source_id: str | None
     prompt: str
     negative_prompt: str
     model: str
@@ -147,8 +163,8 @@ class GenerationOut(ORM):
     created_at: datetime
     started_at: datetime | None
     completed_at: datetime | None
-    upload: UploadOut
-    source: UploadOut
+    upload: UploadOut | None
+    source: UploadOut | None
     images: list[ImageAssetOut]
 
 
@@ -169,7 +185,7 @@ class PublicGenerationOut(BaseModel):
     model: str
     generation_params: GenerationParams
     published_at: datetime
-    source: PublicUploadOut
+    source: PublicUploadOut | None  # None for text-to-image cases: there is no original
     images: list[ImageAssetOut]
 
 
@@ -178,8 +194,8 @@ class PublishRequest(BaseModel):
 
 
 class VersionGroupOut(BaseModel):
-    source_id: str
-    source: UploadOut
+    source_id: str  # the group key: the original's id, or the task's own id for text-to-image
+    source: UploadOut | None
     version_count: int
     succeeded_count: int
     latest: GenerationOut  # newest succeeded version if any, else newest task

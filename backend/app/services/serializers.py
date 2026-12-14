@@ -20,15 +20,15 @@ def image_out(a: ImageAsset) -> ImageAssetOut:
 
 def task_out(t: GenerationTask) -> GenerationOut:
     data = {c: getattr(t, c) for c in GenerationOut.model_fields if c not in ("upload", "source", "images")}
-    data["upload"] = upload_out(t.upload)
-    data["source"] = upload_out(t.source)
+    data["upload"] = upload_out(t.upload) if t.upload else None
+    data["source"] = upload_out(t.source) if t.source else None
     data["images"] = [image_out(i) for i in t.images]
     return GenerationOut(**data)
 
 
 def public_out(t: GenerationTask) -> PublicGenerationOut:
     """What anonymous visitors may see: no owner, no marked-up input copy, no original filename."""
-    src = upload_out(t.source)
+    src = upload_out(t.source) if t.source else None
     return PublicGenerationOut(
         id=t.id,
         prompt=t.prompt,
@@ -36,8 +36,7 @@ def public_out(t: GenerationTask) -> PublicGenerationOut:
         model=t.model,
         generation_params=t.generation_params,
         published_at=t.published_at,
-        source=PublicUploadOut(
-            id=src.id, width=src.width, height=src.height, url=src.url, thumbnail_url=src.thumbnail_url
-        ),
+        source=src
+        and PublicUploadOut(id=src.id, width=src.width, height=src.height, url=src.url, thumbnail_url=src.thumbnail_url),
         images=[image_out(i) for i in t.images],
     )

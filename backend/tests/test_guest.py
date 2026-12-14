@@ -223,3 +223,28 @@ async def test_signed_in_users_may_use_the_2k_option(ctx):
     assert r.status_code == 202
     t = await finish(c, r.json()["id"])
     assert t["generation_params"]["resolution"] == 2048
+
+
+async def test_visitor_text_to_image_is_capped_and_published(ctx):
+    c, app = ctx
+    async with visitor(app) as v:
+        too_big = await v.post("/generations", json={"prompt": "a cat", "resolution": 2048})
+        assert too_big.status_code == 403  # the 2K ceiling applies without an input image too
+        r = await v.post("/generations", json={"prompt": "a cat", "resolution": 1536, "aspect_ratio": "1:1"})
+        assert r.status_code == 202, r.text
+        t = await finish(v, r.json()["id"])
+        assert t["is_public"] and t["source"] is None
+        item = (await v.get(f"/public/generations/{t['id']}")).json()
+        assert item["source"] is None and "guest_id" not in str(item)
+
+
+async def test_visitor_text_to_image_shares_the_upload_rate_limit_and_the_off_switch(tmp_path, monkeypatch):
+    monkeypatch.setattr(app_main, "ComfyUIClient", FakeComfy)
+    app = app_main.create_app(Settings(storage_dir=tmp_path / "s", guest_uploads_per_hour=2))
+    async with app.router.lifespan_context(app), new_client(app) as v:
+        assert (await v.post("/generations", json={"prompt": "a"})).status_code == 202
+        assert (await v.post("/generations", json={"prompt": "b"})).status_code == 202
+        assert (await v.post("/generations", json={"prompt": "c"})).status_code == 429  # fresh cookies don't help
+    off = app_main.create_app(Settings(storage_dir=tmp_path / "o", allow_guest_creation=False))
+    async with off.router.lifespan_context(off), new_client(off) as v:
+        assert (await v.post("/generations", json={"prompt": "a"})).status_code == 403

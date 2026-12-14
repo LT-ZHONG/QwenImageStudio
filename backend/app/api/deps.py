@@ -82,6 +82,19 @@ def client_ip(conn: HTTPConnection) -> str:
     return conn.client.host if conn.client else "?"
 
 
+def admit_guest(request: Request) -> None:
+    """Visitors may start work (an upload, or a text-to-image request) if guest creation is on, but not in bulk.
+
+    Both entry points share one per-IP hourly limit, so skipping the upload cannot be used to dodge it.
+    """
+    if not request.app.state.settings.allow_guest_creation:
+        raise HTTPException(403, "请登录后使用")
+    limiter, ip = request.app.state.limiters["guest_upload"], client_ip(request)
+    if limiter.blocked(ip):
+        raise HTTPException(429, "操作过于频繁，请稍后再试", headers={"Retry-After": "3600"})
+    limiter.hit(ip)
+
+
 def origin_allowed(origin: str | None, host: str | None, allowed: list[str]) -> bool:
     """Cookies are ambient credentials, so state-changing requests and WebSockets must come from our own pages.
 

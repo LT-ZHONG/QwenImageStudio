@@ -307,3 +307,79 @@ async def test_cleanup_never_removes_an_original_that_has_versions(ctx):
     assert await cleanup_orphan_uploads(sf, app.state.storage, older_than_hours=24) == 1  # only the stray one
     assert (await c.get(f"/uploads/{orig['id']}")).status_code == 200
     assert (await c.get(f"/uploads/{stray['id']}")).status_code == 404
+
+
+# ---------------------------------------------------------------- text-to-image (no input image)
+async def test_text_to_image_uses_the_t2i_workflow(ctx):
+    c, app = ctx
+    r = await c.post(
+        "/generations",
+        json={"prompt": "a red fox", "seed": 5, "steps": 12, "resolution": 1536, "aspect_ratio": "16:9", "denoise": 0.3},
+    )
+    assert r.status_code == 202, r.text
+    task = await finish(c, r.json()["id"])
+    assert task["upload"] is None and task["source"] is None and task["source_id"] is None
+    p = task["generation_params"]
+    assert p["aspect_ratio"] == "16:9" and p["denoise"] == 1.0  # denoise is not a text-to-image knob
+    wf = app.state.comfy.submitted[0]
+    assert wf["471"]["inputs"]["prompt"] == "a red fox" and wf["476"]["inputs"]["steps"] == 12
+    assert wf["13"]["inputs"]["aspect_ratio"] == "16:9 (Widescreen)"
+    assert wf["13"]["inputs"]["megapixels"] == 2.25  # 1536² px
+    assert "470" in wf and wf["470"]["class_type"] == "UNETLoader"  # the t2i graph, not the i2i one
+    assert len(task["images"]) == 1
+
+
+async def test_text_to_image_defaults_and_validation(ctx):
+    c, app = ctx
+    r = await c.post("/generations", json={"prompt": "x"})
+    assert r.status_code == 202
+    assert r.json()["generation_params"]["aspect_ratio"] == "2:3"
+    assert (await c.post("/generations", json={"prompt": "x", "aspect_ratio": "5:7"})).status_code == 422
+    up = await upload(c)
+    assert (await c.post("/generations", json={"prompt": "x", "source_upload_id": up["id"]})).status_code == 422
+    # an input image wins: the aspect ratio is ignored and the i2i workflow runs
+    r = await c.post("/generations", json={"upload_id": up["id"], "prompt": "x", "aspect_ratio": "1:1"})
+    assert r.json()["generation_params"]["aspect_ratio"] is None
+    r = await c.get("/models")
+    assert "16:9" in r.json()["aspect_ratios"] and r.json()["default_aspect_ratio"] == "2:3"
+
+
+async def test_text_to_image_history_retry_and_delete(ctx):
+    c, _ = ctx
+    a = (await c.post("/generations", json={"prompt": "one", "aspect_ratio": "1:1"})).json()
+    b = (await c.post("/generations", json={"prompt": "two"})).json()
+    await finish(c, a["id"])
+    await finish(c, b["id"])
+    groups = (await c.get("/generations/groups")).json()
+    assert groups["total"] == 2  # every text-to-image task is its own group
+    assert {g["source_id"] for g in groups["items"]} == {a["id"], b["id"]}
+    assert all(g["source"] is None for g in groups["items"])
+    assert (await c.get("/generations/groups", params={"q": "one"})).json()["total"] == 1
+    by_key = (await c.get("/generations", params={"source_id": a["id"]})).json()
+    assert [t["id"] for t in by_key["items"]] == [a["id"]]
+    r = await c.post(f"/generations/{a['id']}/retry")
+    assert r.status_code == 202 and r.json()["generation_params"]["aspect_ratio"] == "1:1"
+    assert r.json()["upload_id"] is None
+    await finish(c, r.json()["id"])
+    assert (await c.delete(f"/generations/{a['id']}")).status_code == 204
+
+
+async def test_text_to_image_does_not_break_orphan_cleanup_or_showcase(ctx):
+    """A NULL upload_id in the 'used' set must not stop stray uploads from being cleaned (NOT IN + NULL)."""
+    from datetime import UTC, datetime, timedelta
+
+    from app.models import UploadAsset
+    from app.services.maintenance import cleanup_orphan_uploads
+
+    c, app = ctx
+    t = (await c.post("/generations", json={"prompt": "no image"})).json()
+    await finish(c, t["id"])
+    stray = await upload(c)
+    sf = app.state.session_factory
+    async with sf() as s:
+        (await s.get(UploadAsset, stray["id"])).created_at = datetime.now(UTC) - timedelta(hours=48)
+        await s.commit()
+    assert await cleanup_orphan_uploads(sf, app.state.storage, older_than_hours=24) == 1
+    assert (await c.put(f"/admin/generations/{t['id']}/public", json={"is_public": True})).status_code == 200
+    item = (await c.get(f"/public/generations/{t['id']}")).json()
+    assert item["source"] is None and len(item["images"]) == 1

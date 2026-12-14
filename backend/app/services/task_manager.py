@@ -41,6 +41,7 @@ class TaskManager:
         task_timeout: float = 3600.0,
         max_active: int = 5,
         max_active_per_user: int = 3,
+        t2i_workflows: WorkflowManager | None = None,
     ):
         self.max_active = max_active
         self.max_active_per_user = max_active_per_user
@@ -48,6 +49,7 @@ class TaskManager:
         self.sf = session_factory
         self.client = client
         self.wm = workflows
+        self.t2i_wm = t2i_workflows or workflows
         self.storage = storage
         self.hub = hub
         self.task_timeout = task_timeout
@@ -91,7 +93,7 @@ class TaskManager:
         self,
         s: AsyncSession,
         req: GenerationCreate,
-        upload_id: str,
+        upload_id: str | None,
         *,
         user_id: str | None = None,
         guest_id: str | None = None,
@@ -111,7 +113,7 @@ class TaskManager:
             return await self._insert(s, req, upload_id, user_id, guest_id)
 
     async def _insert(
-        self, s: AsyncSession, req: GenerationCreate, upload_id: str, user_id: str | None, guest_id: str | None
+        self, s: AsyncSession, req: GenerationCreate, upload_id: str | None, user_id: str | None, guest_id: str | None
     ) -> GenerationTask:
         seed_mode = "fixed" if req.seed is not None else "random"
         seed = req.seed if req.seed is not None else secrets.randbelow(SEED_MAX + 1)
@@ -122,7 +124,7 @@ class TaskManager:
             is_public=guest_id is not None,
             published_at=_now() if guest_id else None,
             upload_id=upload_id,
-            source_id=req.source_upload_id or upload_id,
+            source_id=(req.source_upload_id or upload_id) if upload_id else None,
             prompt=req.prompt.strip(),
             negative_prompt=req.negative_prompt,
             model=self.wm.model,
@@ -131,8 +133,10 @@ class TaskManager:
                 "seed_mode": seed_mode,
                 "steps": req.steps,
                 "cfg": req.cfg,
-                "denoise": req.denoise,
+                # text-to-image always starts from pure noise, so denoise is not a user choice there
+                "denoise": req.denoise if upload_id else 1.0,
                 "resolution": req.resolution,
+                **({"aspect_ratio": req.aspect_ratio} if upload_id is None else {}),
             },
             status="queued",
         )
@@ -197,6 +201,16 @@ class TaskManager:
                 self._current = None
                 self.queue.task_done()
 
+    def _build_workflow(self, comfy_image: str | None, prompt: str, negative: str, params: dict) -> dict:
+        common = dict(prompt=prompt, negative_prompt=negative, seed=params["seed"], steps=params["steps"], cfg=params["cfg"])
+        if comfy_image is None:  # no input image: text-to-image
+            # the resolution tiers are edge lengths (1024 = 1 MP); ResolutionSelector wants the area
+            megapixels = round((params["resolution"] / 1024) ** 2, 3)
+            return self.t2i_wm.build(**common, aspect_ratio=params["aspect_ratio"], megapixels=megapixels)
+        return self.wm.build(
+            **common, image=comfy_image, denoise=params["denoise"], resolution=params["resolution"]
+        )
+
     async def _process(self, task_id: str) -> None:
         async with self.sf() as s:
             task = await s.get(GenerationTask, task_id)
@@ -205,21 +219,12 @@ class TaskManager:
             prompt_id = task.prompt_id
             params = dict(task.generation_params)
             prompt, negative = task.prompt, task.negative_prompt
-            comfy_image = task.upload.comfy_filename
+            comfy_image = task.upload.comfy_filename if task.upload else None
 
         if prompt_id is None:
             await self._update(task_id, status="submitting", started_at=_now(), progress=0.0)
             try:
-                workflow = self.wm.build(
-                    comfy_image=comfy_image,
-                    prompt=prompt,
-                    negative_prompt=negative,
-                    seed=params["seed"],
-                    steps=params["steps"],
-                    cfg=params["cfg"],
-                    denoise=params["denoise"],
-                    resolution=params["resolution"],
-                )
+                workflow = self._build_workflow(comfy_image, prompt, negative, params)
                 prompt_id = await self.client.queue_prompt(workflow)
             except ComfyUIError as e:
                 await self._update(task_id, status="failed", error_message=str(e), completed_at=_now())

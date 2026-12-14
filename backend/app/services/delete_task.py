@@ -9,8 +9,8 @@ from app.services.upload_refs import upload_in_use
 async def delete_task(s: AsyncSession, storage: Storage, task: GenerationTask) -> None:
     """Remove the task, its result images and any input nothing else uses. The task must be finished."""
     keys = [k for img in task.images for k in (img.storage_key, img.thumbnail_key)]
-    candidates = {task.upload_id, task.source_id}
-    uploads = {u.id: u for u in (task.upload, task.source)}
+    uploads = {u.id: u for u in (task.upload, task.source) if u is not None}  # none for text-to-image
+    candidates = set(uploads)
     await s.delete(task)  # cascades to ImageAsset rows
     await s.flush()
     for uid in candidates:  # an original is only removed once no version needs it any more

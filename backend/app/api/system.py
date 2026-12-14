@@ -40,4 +40,11 @@ async def models(request: Request, actor: Actor = Depends(current_actor)) -> Mod
         res["max"] = min(res["max"], cap)
         if isinstance(res.get("default"), int):
             res["default"] = min(res["default"], res["max"])
-    return ModelsOut(model=wm.model, files=wm.model_files(), params=params)
+    t2i = request.app.state.t2i_workflows
+    return ModelsOut(
+        model=wm.model,
+        files=wm.model_files(),
+        params=params,
+        aspect_ratios=list(t2i.aspect_ratios),
+        default_aspect_ratio=t2i.default_aspect_ratio,
+    )

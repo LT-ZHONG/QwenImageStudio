@@ -69,3 +69,30 @@ def test_migration_is_a_no_op_on_a_fresh_database(tmp_path):
     db = tmp_path / "t.db"
     command.upgrade(_cfg(db), "head")
     assert sqlite3.connect(db).execute("SELECT count(*) FROM generation_tasks").fetchone()[0] == 0
+
+
+def test_text_to_image_migration_keeps_rows_and_allows_null_inputs(tmp_path):
+    db = tmp_path / "t.db"
+    cfg = _cfg(db)
+    command.upgrade(cfg, "0009")
+    c = sqlite3.connect(db)
+    c.execute(
+        "INSERT INTO upload_assets (id, storage_key, original_name, mime_type, size_bytes, width, height,"
+        " comfy_filename, created_at) VALUES ('up', 'k', 'n.png', 'image/png', 1, 64, 64, 'f', '2026-01-01')"
+    )
+    row = "INSERT INTO generation_tasks (id, upload_id, source_id, prompt, negative_prompt, model, generation_params," \
+          " status, progress, created_at) VALUES (?, ?, ?, 'p', '', 'm', '{}', 'succeeded', 1, '2026-01-02')"
+    c.execute(row, ("old", "up", "up"))
+    c.commit()
+    c.close()
+
+    command.upgrade(cfg, "0010")
+    c = sqlite3.connect(db)
+    c.execute(row, ("t2i", None, None))  # no input image
+    c.commit()
+    assert c.execute("SELECT upload_id, source_id FROM generation_tasks WHERE id='old'").fetchone() == ("up", "up")
+    c.close()
+
+    command.downgrade(cfg, "0009")  # text-to-image rows cannot exist in the old schema
+    c = sqlite3.connect(db)
+    assert [r[0] for r in c.execute("SELECT id FROM generation_tasks")] == ["old"]

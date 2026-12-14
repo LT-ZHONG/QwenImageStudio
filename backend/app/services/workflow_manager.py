@@ -63,32 +63,31 @@ class WorkflowManager:
             if spec["input"] not in node["inputs"]:
                 raise WorkflowError(f"节点 {spec['node']} 没有输入 {spec['input']} (参数 {name})")
 
+    # ---- text-to-image helpers ------------------------------------------
+    @property
+    def aspect_ratios(self) -> dict[str, str]:
+        """API value -> the label ResolutionSelector expects. Empty for workflows without one."""
+        return self.mapping.get("aspect_ratios", {})
+
+    @property
+    def default_aspect_ratio(self) -> str | None:
+        return self.mapping.get("default_aspect_ratio")
+
     # ---- build -----------------------------------------------------------
-    def build(
-        self,
-        *,
-        comfy_image: str,
-        prompt: str,
-        negative_prompt: str,
-        seed: int,
-        steps: int,
-        cfg: float,
-        denoise: float,
-        resolution: int,
-    ) -> dict:
+    def build(self, **values: Any) -> dict:
+        """Fill one template copy. `values` must name exactly the params this workflow's mapping declares."""
+        params = self.mapping["params"]
+        if set(values) != set(params):
+            diff = sorted(set(values) ^ set(params))
+            raise WorkflowError(f"参数与映射不一致: {', '.join(diff)}")
         wf = copy.deepcopy(self._template)  # never mutate the template
-        values = {
-            "image": comfy_image,
-            "prompt": prompt,
-            "negative_prompt": negative_prompt,
-            "seed": seed,
-            "steps": steps,
-            "cfg": cfg,
-            "denoise": denoise,
-            "resolution": resolution,
-        }
+        if "aspect_ratio" in values:
+            try:
+                values["aspect_ratio"] = self.aspect_ratios[values["aspect_ratio"]]
+            except KeyError:
+                raise WorkflowError(f"不支持的画面比例: {values['aspect_ratio']}") from None
         for name, value in values.items():
-            spec = self.mapping["params"][name]
+            spec = params[name]
             wf[self.node_id(spec["node"])]["inputs"][spec["input"]] = value
         for fixed in self.mapping.get("fixed_inputs", []):
             wf[self.node_id(fixed["node"])]["inputs"][fixed["input"]] = fixed["value"]

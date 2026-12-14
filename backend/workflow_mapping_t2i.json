@@ -1,0 +1,34 @@
+{
+  "workflow_file": "workflows/Qwen_t2i_api.json",
+  "model": "qwen-image-2.1",
+  "nodes": {
+    "text_encode": {"id": "471", "class_type": "TextEncodeQwenImage21"},
+    "sampler": {"id": "476", "class_type": "KSampler"},
+    "save_image": {"id": "461", "class_type": "SaveImageAdvanced"},
+    "size": {"id": "13", "class_type": "ResolutionSelector"},
+    "unet": {"id": "470", "class_type": "UNETLoader"},
+    "clip": {"id": "472", "class_type": "CLIPLoader"},
+    "vae": {"id": "473", "class_type": "VAELoader"}
+  },
+  "params": {
+    "prompt": {"node": "text_encode", "input": "prompt"},
+    "negative_prompt": {"node": "text_encode", "input": "negative_prompt"},
+    "aspect_ratio": {"node": "size", "input": "aspect_ratio"},
+    "megapixels": {"node": "size", "input": "megapixels"},
+    "seed": {"node": "sampler", "input": "seed", "min": 0, "max": 9007199254740991},
+    "steps": {"node": "sampler", "input": "steps", "default": 25, "min": 1, "max": 50},
+    "cfg": {"node": "sampler", "input": "cfg", "default": 1.0, "min": 1.0, "max": 5.0}
+  },
+  "aspect_ratios": {
+    "1:1": "1:1 (Square)",
+    "2:3": "2:3 (Portrait Photo)",
+    "3:2": "3:2 (Photo)",
+    "3:4": "3:4 (Portrait Standard)",
+    "4:3": "4:3 (Standard)",
+    "9:16": "9:16 (Portrait Widescreen)",
+    "16:9": "16:9 (Widescreen)",
+    "21:9": "21:9 (Ultrawide)"
+  },
+  "default_aspect_ratio": "2:3",
+  "filename_prefix": {"node": "save_image", "input": "filename_prefix", "prefix": "QwenStudio"}
+}

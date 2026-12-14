@@ -1,13 +1,15 @@
 import asyncio
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
-from sqlalchemy import func, select
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import (
     SESSION_COOKIE,
+    admit_guest,
     current_actor,
     current_user,
+    ensure_guest,
     get_session,
     guest_id_from,
     origin_allowed,
@@ -24,7 +26,7 @@ router = APIRouter(prefix="/generations", tags=["generations"])
 ws_router = APIRouter(tags=["realtime"])
 
 
-async def _spawn(request: Request, s: AsyncSession, actor: Actor, req: GenerationCreate, upload_id: str) -> GenerationTask:
+async def _spawn(request: Request, s: AsyncSession, actor: Actor, req: GenerationCreate, upload_id: str | None) -> GenerationTask:
     """Queue a task for whoever the actor is: a signed-in user, or an anonymous visitor (published automatically)."""
     tasks = request.app.state.tasks
     try:
@@ -45,9 +47,14 @@ async def _spawn(request: Request, s: AsyncSession, actor: Actor, req: Generatio
 async def create_generation(
     body: GenerationCreate,
     request: Request,
+    response: Response,
     s: AsyncSession = Depends(get_session),
     actor: Actor = Depends(current_actor),
 ) -> GenerationOut:
+    if body.upload_id is None and not actor.user:
+        # text-to-image has no upload that would have introduced the visitor, so do it here (with the same limit)
+        admit_guest(request)
+        actor = ensure_guest(request, response, actor)
     for field, uid in (("upload_id", body.upload_id), ("source_upload_id", body.source_upload_id)):
         if uid:
             try:
@@ -68,8 +75,8 @@ async def list_generations(
     user: User = Depends(current_user),
 ) -> Page[GenerationOut]:
     cond = [GenerationTask.user_id == user.id]
-    if source_id:
-        cond.append(GenerationTask.source_id == source_id)
+    if source_id:  # a text-to-image task is its own group, keyed by its id
+        cond.append(or_(GenerationTask.source_id == source_id, and_(GenerationTask.source_id.is_(None), GenerationTask.id == source_id)))
     if status:
         cond.append(GenerationTask.status == status)
     if q:
@@ -98,20 +105,17 @@ async def list_groups(
         cond.append(GenerationTask.status == status)
     if q:
         cond.append(GenerationTask.prompt.contains(q, autoescape=True))
-    matching = select(GenerationTask.source_id).where(mine, *cond) if cond else None
-    group = (
-        select(GenerationTask.source_id, func.max(GenerationTask.created_at).label("last"))
-        .where(mine)
-        .group_by(GenerationTask.source_id)
-    )
+    key = func.coalesce(GenerationTask.source_id, GenerationTask.id)  # text-to-image tasks group alone
+    matching = select(key).where(mine, *cond) if cond else None
+    group = select(key.label("gkey"), func.max(GenerationTask.created_at).label("last")).where(mine).group_by(key)
     if matching is not None:
-        group = group.where(GenerationTask.source_id.in_(matching))
+        group = group.where(key.in_(matching))
     total = await s.scalar(select(func.count()).select_from(group.subquery()))
     page = (await s.execute(group.order_by(func.max(GenerationTask.created_at).desc()).limit(limit).offset(offset))).all()
     ids = [r[0] for r in page]
     tasks = (
         (await s.scalars(select(GenerationTask)
-                .where(mine, GenerationTask.source_id.in_(ids))
+                .where(mine, key.in_(ids))
                 .order_by(GenerationTask.created_at.desc())))
         .unique()
         .all()
@@ -120,7 +124,7 @@ async def list_groups(
     )
     by_source: dict[str, list[GenerationTask]] = {}
     for t in tasks:
-        by_source.setdefault(t.source_id, []).append(t)
+        by_source.setdefault(t.source_id or t.id, []).append(t)
     items = []
     for sid, last in page:
         versions = by_source[sid]
@@ -202,7 +206,7 @@ async def retry_generation(
     randomize = (body.randomize_seed if body else False) or p.get("seed_mode") == "random"
     req = GenerationCreate(
         upload_id=old.upload_id,
-        source_upload_id=old.source_id if old.source_id != old.upload_id else None,
+        source_upload_id=old.source_id if old.upload_id and old.source_id != old.upload_id else None,
         prompt=old.prompt,
         negative_prompt=old.negative_prompt,
         seed=None if randomize else p["seed"],
@@ -210,6 +214,7 @@ async def retry_generation(
         cfg=p["cfg"],
         denoise=p["denoise"],
         resolution=p["resolution"],
+        aspect_ratio=p.get("aspect_ratio"),
     )
     return task_out(await _spawn(request, s, actor, req, old.upload_id))
 
