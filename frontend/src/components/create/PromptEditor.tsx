@@ -1,12 +1,14 @@
-import { useState } from 'react'
+import { cloneElement, useRef, useState, type CSSProperties } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronDown, History, Sparkles, X } from 'lucide-react'
+import { ChevronDown, GripHorizontal, History, Sparkles, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { api } from '@/lib/api'
 import { maskAreaLabel } from '@/lib/paint'
+import { cn } from '@/lib/utils'
+import { clampPromptHeight, draggedHeight, PROMPT_HEIGHT_KEY_STEP, sanitizePromptHeight } from '@/lib/promptHeight'
 import { promptFor, useApp } from '@/store/app'
 
 const MAX_LEN = 4000
@@ -41,6 +43,9 @@ export function PromptEditor({ disabled, canBrowseHistory = true }: { disabled?:
   const markColors = useApp((s) => s.markColors)
   const area = maskAreaLabel(markColors)
   const [showHistory, setShowHistory] = useState(false)
+  const promptHeight = useApp((s) => s.promptHeight)
+  const setPromptHeight = useApp((s) => s.setPromptHeight)
+  const fixed = sanitizePromptHeight(promptHeight)
 
   const history = useQuery({
     queryKey: ['generations', 'prompt-history'],
@@ -64,17 +69,29 @@ export function PromptEditor({ disabled, canBrowseHistory = true }: { disabled?:
           </Button>
         </div>
       </div>
-      <Textarea
-        id="prompt"
-        value={prompt}
-        maxLength={MAX_LEN}
-        disabled={disabled}
-        onChange={(e) => setDraft({ prompt: e.target.value })}
-        placeholder={hasImage ? '描述你想如何编辑这张图片（支持中文和英文）' : '描述你想生成的画面（支持中文和英文）'}
-        className="min-h-32 resize-y focus-visible:border-brand focus-visible:ring-brand/30"
-      />
-      <div className="flex justify-end text-xs text-muted-foreground">
-        {prompt.length} / {MAX_LEN}
+      <PromptResizer disabled={disabled} height={fixed} onChange={setPromptHeight}>
+        <Textarea
+          id="prompt"
+          value={prompt}
+          maxLength={MAX_LEN}
+          disabled={disabled}
+          onChange={(e) => setDraft({ prompt: e.target.value })}
+          placeholder={hasImage ? '描述你想如何编辑这张图片（支持中文和英文）' : '描述你想生成的画面（支持中文和英文）'}
+          className="min-h-32 resize-none focus-visible:border-brand focus-visible:ring-brand/30"
+        />
+      </PromptResizer>
+      <div className="flex items-center justify-between text-xs text-muted-foreground">
+        {/* a reliable touch-sized way back: double-click does not fire on phones (and would zoom instead) */}
+        {fixed ? (
+          <Button size="xs" variant="ghost" className="h-6 px-1.5" onClick={() => setPromptHeight(null)}>
+            恢复默认高度
+          </Button>
+        ) : (
+          <span />
+        )}
+        <span className="tabular-nums">
+          {prompt.length} / {MAX_LEN}
+        </span>
       </div>
 
       {showHistory && (
@@ -147,6 +164,92 @@ export function PromptEditor({ disabled, canBrowseHistory = true }: { disabled?:
           />
         </CollapsibleContent>
       </Collapsible>
+    </div>
+  )
+}
+
+/** A fixed height must switch the textarea off `field-sizing: content`, or the CSS auto-size wins. */
+const boxStyle = (height: number | null): CSSProperties | undefined =>
+  height ? ({ height, fieldSizing: 'fixed' } as CSSProperties) : undefined
+
+/**
+ * The prompt box plus a drag handle under it. Touch browsers have no native resize handle, so this is the
+ * only way to make the box taller on a phone; the chosen height is stored and reused on the next visit.
+ */
+function PromptResizer({
+  height,
+  onChange,
+  disabled,
+  children,
+}: {
+  height: number | null
+  onChange: (h: number | null) => void
+  disabled?: boolean
+  children: React.ReactElement<{ style?: CSSProperties }>
+}) {
+  const box = useRef<HTMLDivElement>(null)
+  const [drag, setDrag] = useState<{ y: number; start: number } | null>(null)
+  const [liveHeight, setLiveHeight] = useState<number | null>(null)
+  const shown = liveHeight ?? height
+
+  const textareaHeight = () => box.current?.querySelector('textarea')?.offsetHeight ?? height ?? 0
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (disabled) return
+    e.preventDefault() // no text selection while dragging
+    e.currentTarget.setPointerCapture(e.pointerId)
+    setDrag({ y: e.clientY, start: textareaHeight() })
+    setLiveHeight(textareaHeight())
+  }
+
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!drag) return
+    setLiveHeight(draggedHeight(drag.start, e.clientY - drag.y, window.innerHeight))
+  }
+
+  const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!drag) return
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
+    if (liveHeight !== null) onChange(liveHeight)
+    setDrag(null)
+    setLiveHeight(null)
+  }
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (disabled) return
+    const base = textareaHeight()
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault()
+      onChange(clampPromptHeight(base + (e.key === 'ArrowDown' ? PROMPT_HEIGHT_KEY_STEP : -PROMPT_HEIGHT_KEY_STEP), window.innerHeight))
+    } else if (e.key === 'Home') {
+      e.preventDefault() // back to the default, content-sized box
+      onChange(null)
+    }
+  }
+
+  return (
+    <div ref={box}>
+      {cloneElement(children, { style: boxStyle(shown) })}
+      <div
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="调整提示词输入框高度"
+        aria-valuenow={shown ?? undefined}
+        tabIndex={disabled ? -1 : 0}
+        title="上下拖动调整提示词框高度"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onKeyDown={onKeyDown}
+        className={cn(
+          '-mt-px flex h-6 touch-none items-center justify-center rounded-b-lg text-muted-foreground/50',
+          'cursor-ns-resize hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none',
+          disabled && 'cursor-not-allowed opacity-50',
+        )}
+      >
+        <GripHorizontal aria-hidden className="size-4" />
+      </div>
     </div>
   )
 }

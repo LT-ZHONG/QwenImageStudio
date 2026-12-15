@@ -35,6 +35,8 @@ interface AppState extends Draft {
   activeTaskId: string | null
   /** true once the server-side default params were copied into the draft (first run only) */
   defaultsApplied: boolean
+  /** Height of the prompt box in px as dragged by the user; null = the default content-sized box. */
+  promptHeight: number | null
 
   setDraft: (patch: Partial<Draft>) => void
   setTheme: (t: ThemeMode) => void
@@ -43,6 +45,7 @@ interface AppState extends Draft {
   setMarkedUpload: (markedId: string, originalId: string, colors?: string[]) => void
   clearMarks: () => void
   setActiveTaskId: (id: string | null) => void
+  setPromptHeight: (h: number | null) => void
   applyDefaults: (d: DefaultParams) => void
   /** Forget everything tied to the previous account (its upload / task ids would 404 for the next one). */
   resetSession: () => void
@@ -60,6 +63,7 @@ export const useApp = create<AppState>()(
       markColors: ['红色'],
       activeTaskId: null,
       defaultsApplied: false,
+      promptHeight: null,
       prompt: DEFAULT_PROMPT,
       negativePrompt: '',
       seedMode: 'random',
@@ -78,6 +82,7 @@ export const useApp = create<AppState>()(
         set({ uploadId, originalUploadId, markColors: colors?.length ? colors : ['红色'] }),
       clearMarks: () => set((s) => ({ uploadId: s.originalUploadId ?? s.uploadId, originalUploadId: null })),
       setActiveTaskId: (activeTaskId) => set({ activeTaskId }),
+      setPromptHeight: (promptHeight) => set({ promptHeight }),
       resetSession: () =>
         set({ uploadId: null, originalUploadId: null, activeTaskId: null, defaultsApplied: false }),
       applyDefaults: (d) =>
