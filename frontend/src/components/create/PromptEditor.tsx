@@ -133,20 +133,28 @@ export function PromptEditor({ disabled, canBrowseHistory = true }: { disabled?:
         </div>
       )}
 
-      <div className="flex flex-wrap gap-1.5">
-        {(hasImage ? EXAMPLES : T2I_EXAMPLES).map((ex) => (
-          <button
-            key={ex}
-            disabled={disabled}
-            onClick={() => setDraft({ prompt: ex })}
-            // wraps instead of truncating, so keyboard and touch users can read the whole suggestion
-            className="inline-flex max-w-full items-start gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-xs leading-snug text-muted-foreground transition-colors hover:border-brand/50 hover:bg-brand/5 hover:text-foreground focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none disabled:opacity-50"
-          >
-            <Sparkles aria-hidden className="mt-0.5 size-3 shrink-0 text-brand" />
-            <span className="min-w-0">{ex}</span>
-          </button>
-        ))}
-      </div>
+      <Collapsible>
+        <CollapsibleTrigger className="group flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <ChevronDown className="size-4 transition-transform group-data-[panel-open]:rotate-180" />
+          示例提示词
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="flex flex-wrap gap-1.5 pt-2">
+            {(hasImage ? EXAMPLES : T2I_EXAMPLES).map((ex) => (
+              <button
+                key={ex}
+                disabled={disabled}
+                onClick={() => setDraft({ prompt: ex })}
+                // wraps instead of truncating, so keyboard and touch users can read the whole suggestion
+                className="inline-flex max-w-full items-start gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-xs leading-snug text-muted-foreground transition-colors hover:border-brand/50 hover:bg-brand/5 hover:text-foreground focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none disabled:opacity-50"
+              >
+                <Sparkles aria-hidden className="mt-0.5 size-3 shrink-0 text-brand" />
+                <span className="min-w-0">{ex}</span>
+              </button>
+            ))}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
 
       <Collapsible>
         <CollapsibleTrigger className="group flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
