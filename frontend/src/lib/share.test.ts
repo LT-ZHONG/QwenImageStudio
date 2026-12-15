@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { shareWork, workUrl } from './share'
 
-const work = { id: 'abc123', prompt: '一只在雪地里奔跑的柴犬' }
+const work = { id: 'abc123' }
 const stubNav = (n: { share?: unknown; clipboard?: unknown }) => vi.stubGlobal('navigator', n)
 
 afterEach(() => vi.unstubAllGlobals())
@@ -22,11 +22,8 @@ describe('shareWork', () => {
     const writeText = vi.fn()
     stubNav({ share, clipboard: { writeText } })
     expect(await shareWork(work, 'https://example.com')).toBe('shared')
-    expect(share).toHaveBeenCalledWith({
-      title: 'Qwen Image Studio 作品',
-      text: work.prompt,
-      url: 'https://example.com/gallery?id=abc123',
-    })
+    // the prompt must not travel with the link: it can be long personal text
+    expect(share).toHaveBeenCalledWith({ title: 'Qwen Image Studio 作品', url: 'https://example.com/gallery?id=abc123' })
     expect(writeText).not.toHaveBeenCalled()
   })
 
