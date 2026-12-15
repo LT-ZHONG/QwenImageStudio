@@ -248,3 +248,31 @@ async def test_visitor_text_to_image_shares_the_upload_rate_limit_and_the_off_sw
     off = app_main.create_app(Settings(storage_dir=tmp_path / "o", allow_guest_creation=False))
     async with off.router.lifespan_context(off), new_client(off) as v:
         assert (await v.post("/generations", json={"prompt": "a"})).status_code == 403
+
+
+# ---------------------------------------------------------------- link-preview crawlers probe images with HEAD
+async def test_published_image_answers_head_like_get_but_without_a_body(ctx):
+    _, app = ctx
+    async with visitor(app) as v:
+        t = await guest_gen(v)
+    url = t["images"][0]["url"].removeprefix("/api/v1")
+    async with new_client(app) as anon:  # a crawler: no cookies
+        got = await anon.get(url)
+        head = await anon.head(url)
+        assert head.status_code == 200 and got.status_code == 200
+        assert head.headers["content-type"] == got.headers["content-type"] == "image/png"
+        assert head.headers["content-length"] == got.headers["content-length"]
+        assert head.content == b""
+
+
+async def test_head_does_not_expose_private_images(ctx):
+    c, app = ctx  # the admin's own, unpublished result
+    up = await upload(c)
+    r = await c.post("/generations", json={"upload_id": up["id"], "prompt": "private"})
+    t = await finish(c, r.json()["id"])
+    assert t["is_public"] is False
+    url = t["images"][0]["url"].removeprefix("/api/v1")
+    async with new_client(app) as anon:
+        assert (await anon.head(url)).status_code == 404
+        assert (await anon.get(url)).status_code == 404
+    assert (await c.head(url)).status_code == 200

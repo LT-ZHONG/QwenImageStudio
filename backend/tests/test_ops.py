@@ -246,3 +246,34 @@ async def test_comfyui_client_id_survives_restart(tmp_path, monkeypatch):
         async with lifespan:
             pass
     assert seen[0] and seen[0] == seen[1]
+
+
+async def test_browser_default_icons_exist_and_are_served(tmp_path, fake_comfy):
+    """Browsers/crawlers ask for /favicon.ico and iOS for /apple-touch-icon.png without being told to."""
+    import io
+    import shutil
+    from pathlib import Path
+
+    from PIL import Image
+
+    public = Path(__file__).resolve().parents[2] / "frontend" / "public"
+    index = (public.parent / "index.html").read_text(encoding="utf-8")
+    assert 'href="/favicon.ico"' in index and 'rel="apple-touch-icon"' in index
+
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<html>app</html>")
+    for name in ("favicon.ico", "apple-touch-icon.png"):
+        shutil.copy(public / name, dist / name)  # what `vite build` does with public/
+    app, lifespan = await run_app(make_settings(tmp_path, frontend_dist=dist))
+    async with lifespan:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://t") as c:
+            ico = await c.get("/favicon.ico")
+            assert ico.status_code == 200 and ico.headers["content-type"] in ("image/x-icon", "image/vnd.microsoft.icon")
+            img = Image.open(io.BytesIO(ico.content))
+            assert img.format == "ICO" and {(16, 16), (32, 32), (48, 48)} <= img.ico.sizes()
+
+            touch = await c.get("/apple-touch-icon.png")
+            assert touch.status_code == 200 and touch.headers["content-type"] == "image/png"
+            img = Image.open(io.BytesIO(touch.content))
+            assert img.size == (180, 180) and img.mode == "RGB"  # iOS paints transparency black

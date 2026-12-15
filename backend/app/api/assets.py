@@ -31,7 +31,8 @@ async def list_assets(
     return Page(items=[image_out(a) for a in rows], total=total or 0, limit=limit, offset=offset)
 
 
-@router.get("/{asset_id}/file")
+# HEAD too: link-preview crawlers probe og:image URLs (see services/seo.py) with HEAD before fetching them.
+@router.api_route("/{asset_id}/file", methods=["GET", "HEAD"])
 async def asset_file(
     asset_id: str, request: Request, s: AsyncSession = Depends(get_session), user: User | None = Depends(optional_user)
 ) -> FileResponse:
