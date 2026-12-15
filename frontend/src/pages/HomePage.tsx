@@ -7,6 +7,7 @@ import { useMe } from '@/hooks/useAuth'
 import { api, type PublicGeneration } from '@/lib/api'
 import { track } from '@/lib/analytics'
 import { applyScene, SCENES, SCENE_ICONS, type Scene } from '@/lib/scenes'
+import { shareWork } from '@/lib/share'
 import { cn } from '@/lib/utils'
 
 /**
@@ -204,16 +205,7 @@ export default function HomePage() {
     enabled: !me,
   })
   const share = async (c: PublicGeneration) => {
-    const url = `${window.location.origin}/gallery?id=${encodeURIComponent(c.id)}`
-    try {
-      if (navigator.share) await navigator.share({ title: 'Qwen Image Studio 作品', text: c.prompt, url })
-      else {
-        await navigator.clipboard.writeText(url)
-        toast.success('已复制作品图片链接')
-      }
-    } catch {
-      // user dismissed the share sheet, or the browser blocked the clipboard
-    }
+    if ((await shareWork(c)) === 'copied') toast.success('已复制作品链接')
   }
   const pickScene = (sc: Scene) => {
     track('scene_click', '/', '', sc.key)

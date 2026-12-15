@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Copy, Download, GlobeLock, Trash2, Wand2 } from 'lucide-react'
+import { Copy, Download, GlobeLock, Share2, Trash2, Wand2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { CompareSlider } from '@/components/create/CompareSlider'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import type { PublicGeneration } from '@/lib/api'
 import { formatTime } from '@/lib/format'
+import { shareWork } from '@/lib/share'
 import { BRAND_FILL, cn } from '@/lib/utils'
 
 type View = 'compare' | 'result' | 'original'
@@ -37,6 +38,9 @@ export function PublicDetail({
   const p = item?.generation_params
 
   const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toast.success('已复制'))
+  const share = async () => {
+    if (item && (await shareWork(item)) === 'copied') toast.success('已复制作品链接')
+  }
 
   return (
     <Dialog open={!!item} onOpenChange={(o) => !o && onClose()}>
@@ -113,6 +117,9 @@ export function PublicDetail({
               <div className="flex flex-wrap gap-2 border-t pt-4">
                 <Button size="sm" onClick={() => onUse(item)}>
                   <Wand2 /> 用这个提示词创作
+                </Button>
+                <Button size="sm" variant="outline" onClick={share}>
+                  <Share2 /> 分享
                 </Button>
                 {onUnpublish && (
                   <Button size="sm" variant="outline" onClick={() => onUnpublish(item)}>
