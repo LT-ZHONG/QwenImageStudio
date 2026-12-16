@@ -37,6 +37,11 @@ interface AppState extends Draft {
   defaultsApplied: boolean
   /** Height of the prompt box in px as dragged by the user; null = the default content-sized box. */
   promptHeight: number | null
+  /**
+   * Opens the feedback dialog. `context` (e.g. a task id) is attached to the report.
+   * Not persisted: it is a transient UI request.
+   */
+  feedbackRequest: { context?: string } | null
 
   setDraft: (patch: Partial<Draft>) => void
   setTheme: (t: ThemeMode) => void
@@ -46,6 +51,9 @@ interface AppState extends Draft {
   clearMarks: () => void
   setActiveTaskId: (id: string | null) => void
   setPromptHeight: (h: number | null) => void
+  /** Ask the layout to open the feedback dialog, carrying an optional context string. */
+  requestFeedback: (context?: string) => void
+  clearFeedback: () => void
   applyDefaults: (d: DefaultParams) => void
   /** Forget everything tied to the previous account (its upload / task ids would 404 for the next one). */
   resetSession: () => void
@@ -64,6 +72,7 @@ export const useApp = create<AppState>()(
       activeTaskId: null,
       defaultsApplied: false,
       promptHeight: null,
+      feedbackRequest: null,
       prompt: DEFAULT_PROMPT,
       negativePrompt: '',
       seedMode: 'random',
@@ -83,6 +92,8 @@ export const useApp = create<AppState>()(
       clearMarks: () => set((s) => ({ uploadId: s.originalUploadId ?? s.uploadId, originalUploadId: null })),
       setActiveTaskId: (activeTaskId) => set({ activeTaskId }),
       setPromptHeight: (promptHeight) => set({ promptHeight }),
+      requestFeedback: (context) => set({ feedbackRequest: { context } }),
+      clearFeedback: () => set({ feedbackRequest: null }),
       resetSession: () =>
         set({ uploadId: null, originalUploadId: null, activeTaskId: null, defaultsApplied: false }),
       applyDefaults: (d) =>
@@ -108,6 +119,6 @@ export const useApp = create<AppState>()(
             : { seedMode: g.generation_params.seed_mode }),
         })),
     }),
-    { name: 'qwen-image-studio', version: 1 },
+    { name: 'qwen-image-studio', version: 1, partialize: (s) => ({ ...s, feedbackRequest: null }) },
   ),
 )

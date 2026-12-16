@@ -121,3 +121,21 @@ class AnalyticsEvent(Base):
     referrer: Mapped[str] = mapped_column(String(128), default="")  # host only, "" = direct / same site
     detail: Mapped[str] = mapped_column(String(32), default="")  # scene_click: which scene card
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+
+
+class Feedback(Base):
+    """A bug report or suggestion. Visitors may send these anonymously; no IP is stored (rate limiting is in memory)."""
+
+    __tablename__ = "feedback"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    kind: Mapped[str] = mapped_column(String(16), default="other")  # "bug" | "suggestion" | "other"
+    body: Mapped[str] = mapped_column(Text)
+    contact: Mapped[str] = mapped_column(String(128), default="")  # optional, so the admin can reply
+    path: Mapped[str] = mapped_column(String(128), default="/")
+    user_agent: Mapped[str] = mapped_column(String(255), default="")  # Safari vs. Chrome, iPhone vs. desktop
+    context: Mapped[str] = mapped_column(String(64), default="")  # e.g. a task id
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), index=True)
+    guest_id: Mapped[str | None] = mapped_column(String(32), index=True)
+    is_resolved: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)

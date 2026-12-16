@@ -73,7 +73,9 @@ export function ImageUploader({ disabled }: { disabled?: boolean }) {
       if (!file || disabled) return
       const problem = await validate(file)
       if (problem) {
-        toast.error(problem)
+        toast.error(problem, {
+          action: { label: '反馈问题', onClick: () => useApp.getState().requestFeedback('upload') },
+        })
         return
       }
       const preview = URL.createObjectURL(file)
@@ -85,7 +87,9 @@ export function ImageUploader({ disabled }: { disabled?: boolean }) {
         setUploadId(u.id)
         for (const old of [prev, prevOrig]) if (old) api.deleteUpload(old).catch(() => undefined) // 409 if used by a task — fine
       } catch (e) {
-        toast.error(`上传失败：${(e as Error).message}`)
+        toast.error(`上传失败：${(e as Error).message}`, {
+          action: { label: '反馈问题', onClick: () => useApp.getState().requestFeedback('upload') },
+        })
       } finally {
         URL.revokeObjectURL(preview)
         setPending(null)

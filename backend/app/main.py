@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import analytics, assets, auth, generations, public, settings as settings_api, system, uploads
+from app.api import analytics, assets, auth, feedback, generations, public, settings as settings_api, system, uploads
 from app.api.deps import origin_allowed
 from app.config import BACKEND_DIR, Settings, get_settings
 from app.db import make_engine, make_session_factory
@@ -102,6 +102,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     for r in (
         system.router, auth.router, uploads.router, generations.router, assets.router, settings_api.router,
         public.router, public.admin_router, generations.ws_router, analytics.router, analytics.admin_router,
+        feedback.router, feedback.admin_router,
     ):
         app.include_router(r, prefix="/api/v1")
     if mount_frontend(app, settings.frontend_dist):

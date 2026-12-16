@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { History, Home, LogIn, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, Wand2 } from 'lucide-react'
+import { History, Home, LogIn, LogOut, Menu, MessageCircleQuestion, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, Wand2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { BrandMark } from '@/components/layout/BrandMark'
+import { FeedbackDialog } from '@/components/feedback/FeedbackDialog'
 import { useLogout, useMe } from '@/hooks/useAuth'
 import { api } from '@/lib/api'
 import { BRAND_FILL, cn } from '@/lib/utils'
@@ -123,6 +124,7 @@ export function AppLayout() {
   const collapsed = useApp((s) => s.sidebarCollapsed)
   const toggle = useApp((s) => s.toggleSidebar)
   const [drawer, setDrawer] = useState(false)
+  const requestFeedback = useApp((s) => s.requestFeedback)
 
   return (
     <div className="flex h-dvh bg-background text-foreground">
@@ -134,6 +136,16 @@ export function AppLayout() {
         <NavList collapsed={collapsed} />
         <StatusDot collapsed={collapsed} />
         <UserBox collapsed={collapsed} />
+        <Button
+          variant="ghost"
+          size="sm"
+          className={cn('m-2', collapsed && 'justify-center')}
+          onClick={() => requestFeedback()}
+          title="反馈问题或建议"
+        >
+          <MessageCircleQuestion />
+          {!collapsed && '问题反馈'}
+        </Button>
         <Button variant="ghost" size="sm" className="m-2" onClick={toggle} title={collapsed ? '展开导航' : '折叠导航'}>
           {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
           {!collapsed && '折叠'}
@@ -164,9 +176,15 @@ export function AppLayout() {
             <NavList collapsed={false} onNavigate={() => setDrawer(false)} />
             <StatusDot collapsed={false} />
             <UserBox collapsed={false} onNavigate={() => setDrawer(false)} />
+            <Button variant="ghost" size="sm" className="mx-2 mb-2" onClick={() => { setDrawer(false); requestFeedback() }}>
+              <MessageCircleQuestion /> 问题反馈
+            </Button>
           </div>
         </SheetContent>
       </Sheet>
+
+      {/* mounted once, driven by the sidebar / drawer buttons; also reachable from error toasts */}
+      <FeedbackDialog />
     </div>
   )
 }

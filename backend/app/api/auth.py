@@ -30,6 +30,7 @@ def make_limiters(guest_uploads_per_hour: int = 8) -> dict[str, RateLimiter]:
         "register": RateLimiter(limit=10, window=3600),  # sign-ups per IP
         "guest_upload": RateLimiter(limit=guest_uploads_per_hour, window=3600),  # anonymous uploads per IP
         "analytics": RateLimiter(limit=120, window=60),  # analytics events per IP (a real visit sends a handful)
+        "feedback": RateLimiter(limit=5, window=3600),  # feedback reports per IP
     }
 
 

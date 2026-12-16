@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { AnalyticsPanel } from '@/components/settings/AnalyticsPanel'
 import { ChangePassword } from '@/components/settings/ChangePassword'
+import { FeedbackPanel } from '@/components/settings/FeedbackPanel'
 import { useMe } from '@/hooks/useAuth'
 import { api } from '@/lib/api'
 import { toast } from 'sonner'
@@ -40,6 +41,13 @@ export default function SettingsPage() {
         <section className="space-y-3">
           <h2 className="font-medium">访问统计</h2>
           <AnalyticsPanel />
+        </section>
+      )}
+
+      {isAdmin && (
+        <section className="space-y-3">
+          <h2 className="font-medium">用户反馈</h2>
+          <FeedbackPanel />
         </section>
       )}
 

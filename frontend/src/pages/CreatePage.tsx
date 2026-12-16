@@ -52,7 +52,10 @@ export default function CreatePage() {
     qc.invalidateQueries({ queryKey: ['generations'] })
     qc.invalidateQueries({ queryKey: ['queue-status'] })
   }
-  const onError = (e: Error) => toast.error(e.message)
+  const onError = (e: Error) =>
+    toast.error(e.message, {
+      action: { label: '反馈问题', onClick: () => app.requestFeedback(app.activeTaskId ?? undefined) },
+    })
 
   const generate = useMutation({ mutationFn: () => api.createGeneration(draft), onSuccess: onCreated, onError })
   const retry = useMutation({

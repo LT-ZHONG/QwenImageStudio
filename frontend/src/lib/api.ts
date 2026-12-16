@@ -78,6 +78,31 @@ export interface AnalyticsSummary {
   top_referrers: [string, number][]
 }
 
+export type FeedbackKind = 'bug' | 'suggestion' | 'other'
+
+export interface FeedbackItem {
+  id: number
+  kind: FeedbackKind
+  body: string
+  contact: string
+  path: string
+  user_agent: string
+  context: string
+  /** "user:<name>" once the reporter was signed in, else "guest" / "anonymous" */
+  actor: string
+  is_resolved: boolean
+  created_at: string
+}
+
+export interface FeedbackCreate {
+  kind: FeedbackKind
+  body: string
+  contact?: string
+  path?: string
+  /** what the report is about, e.g. a task id */
+  context?: string
+}
+
 export interface PublicGeneration {
   id: string
   prompt: string
@@ -296,6 +321,13 @@ export const api = {
   updateSettings: (patch: Partial<Settings>) => request<Settings>('/settings', json('PUT', patch)),
   cancelGeneration: (id: string) => request<Generation>(`/generations/${id}/cancel`, { method: 'POST' }),
   retryGeneration: (id: string) => request<Generation>(`/generations/${id}/retry`, json('POST', {})),
+
+  sendFeedback: (body: FeedbackCreate) => request<void>('/feedback', json('POST', body)),
+  listFeedback: (includeResolved = false) =>
+    request<FeedbackItem[]>(`/admin/feedback?${qs({ include_resolved: includeResolved })}`),
+  resolveFeedback: (id: number, isResolved = true) =>
+    request<FeedbackItem>(`/admin/feedback/${id}?${qs({ is_resolved: isResolved })}`, { method: 'PUT' }),
+  deleteFeedback: (id: number) => request<void>(`/admin/feedback/${id}`, { method: 'DELETE' }),
 }
 
 export function generationWsUrl(taskId: string): string {
