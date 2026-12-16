@@ -326,3 +326,31 @@ async def test_change_password_validation_and_login_required(ctx):
     assert (await c.post("/auth/password", json=short)).status_code == 422
     async with new_client(app) as anon:
         assert (await anon.post("/auth/password", json=same)).status_code == 401
+
+
+# ---------------------------------------------------------------- batch moderation
+async def test_admin_deletes_public_cases_in_batch(ctx):
+    a, app = ctx
+    shown = [await gen(a, await upload(a), f"show {i}") for i in range(3)]
+    private = await gen(a, await upload(a), "keep private")
+    for t in shown:
+        await a.put(f"/admin/generations/{t['id']}/public", json={"is_public": True})
+
+    ids = [t["id"] for t in shown]
+    r = await a.request("DELETE", "/admin/generations", json=[*ids, private["id"], "missing", ids[0]])
+    assert r.status_code == 200
+    assert r.json() == {"deleted": ids, "skipped": [private["id"], "missing"]}  # duplicates are not re-deleted
+    async with new_client(app) as anon:
+        assert (await anon.get("/public/generations")).json()["total"] == 0
+        for task_id in ids:
+            assert (await anon.get(f"/public/generations/{task_id}")).status_code == 404
+    assert (await a.get(f"/generations/{private['id']}")).json()["prompt"] == "keep private"
+
+
+async def test_batch_moderation_needs_an_admin(ctx):
+    _, app = ctx
+    async with new_client(app) as anon:
+        assert (await anon.request("DELETE", "/admin/generations", json=["x"])).status_code == 401
+    async with new_client(app) as bob:
+        await login(bob, "bob")
+        assert (await bob.request("DELETE", "/admin/generations", json=["x"])).status_code == 403

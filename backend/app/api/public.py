@@ -84,3 +84,20 @@ async def takedown(
     if task.status not in TERMINAL:
         raise HTTPException(409, "任务仍在进行中，请稍后再试")
     await delete_task(s, request.app.state.storage, task)
+
+
+@admin_router.delete("/generations", status_code=200)
+async def bulk_takedown(
+    body: list[str], request: Request, s: AsyncSession = Depends(get_session), _: User = Depends(admin_user)
+) -> dict[str, list[str]]:
+    """Delete several public cases at once (moderation). Each case is handled on its own, so one bad id
+    does not stop the rest; the response names the ids that were deleted and the ones that were skipped."""
+    deleted, skipped = [], []
+    for task_id in dict.fromkeys(body):  # ignore duplicates, keep the caller's order
+        task = await s.get(GenerationTask, task_id)
+        if task is None or not task.is_public or task.status not in TERMINAL:
+            skipped.append(task_id)  # same rule as the single-case takedown: only finished, public cases
+            continue
+        await delete_task(s, request.app.state.storage, task)
+        deleted.append(task_id)
+    return {"deleted": deleted, "skipped": skipped}

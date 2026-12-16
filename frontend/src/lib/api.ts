@@ -291,6 +291,9 @@ export const api = {
     request<Generation>(`/admin/generations/${id}/public`, json('PUT', { is_public })),
   /** admin moderation: delete a public case (and its files) */
   takedown: (id: string) => request<void>(`/admin/generations/${id}`, { method: 'DELETE' }),
+  /** admin moderation: delete several public cases in one request; skipped ids are returned, not failed */
+  takedownMany: (ids: string[]) =>
+    request<{ deleted: string[]; skipped: string[] }>('/admin/generations', json('DELETE', ids)),
 
   comfyStatus: () => request<ComfyStatus>('/comfyui/status'),
   models: () => request<ModelsInfo>('/models'),

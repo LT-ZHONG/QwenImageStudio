@@ -1,15 +1,26 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2, Search, Sparkles, X } from 'lucide-react'
+import { Check, Loader2, Search, Sparkles, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { PublicDetail } from '@/components/gallery/PublicDetail'
 import { DeleteConfirm } from '@/components/history/DeleteConfirm'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useMe } from '@/hooks/useAuth'
 import { useDebounce } from '@/hooks/useDebounce'
 import { api, type PublicGeneration } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { useApp } from '@/store/app'
 
 const PAGE = 24
@@ -63,6 +74,21 @@ export default function GalleryPage() {
 
   const isAdmin = me?.role === 'admin'
   const [removing, setRemoving] = useState<PublicGeneration | null>(null)
+  // moderation: multi-select lives beside the single-case actions, and only admins ever see it
+  const [picking, setPicking] = useState(false)
+  const [chosen, setChosen] = useState<Set<string>>(new Set())
+  const [confirmBulk, setConfirmBulk] = useState(false)
+  const pick = (id: string) =>
+    setChosen((s) => {
+      const next = new Set(s)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  const leavePicking = () => {
+    setPicking(false)
+    setChosen(new Set())
+  }
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['public'] })
     qc.invalidateQueries({ queryKey: ['generations'] })
@@ -86,11 +112,38 @@ export default function GalleryPage() {
     },
     onError: (e: Error) => toast.error(e.message),
   })
+  const bulkTakedown = useMutation({
+    mutationFn: (ids: string[]) => api.takedownMany(ids),
+    onSuccess: (r) => {
+      if (r.skipped.length) toast.warning(`已删除 ${r.deleted.length} 条，${r.skipped.length} 条已不在公开列表中`)
+      else toast.success(`已删除 ${r.deleted.length} 条作品`)
+      setConfirmBulk(false)
+      leavePicking()
+      select(null)
+      refresh()
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
 
   return (
     <div className="mx-auto flex h-full max-w-7xl flex-col gap-4 overflow-y-auto p-4 lg:p-6">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-xl font-semibold">公开作品</h1>
+        {isAdmin && (
+          <Button
+            variant={picking ? 'default' : 'outline'}
+            onClick={() => {
+              if (picking) leavePicking()
+              else {
+                select(null) // the detail card would cover the grid while picking
+                setPicking(true)
+              }
+            }}
+          >
+            {picking ? <X /> : <Trash2 />}
+            {picking ? '取消多选' : '批量管理'}
+          </Button>
+        )}
         <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute top-2 left-2.5 size-4 text-muted-foreground" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="搜索提示词" className="pr-8 pl-8" />
@@ -101,6 +154,20 @@ export default function GalleryPage() {
           )}
         </div>
       </div>
+
+      {picking && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 text-sm">
+          <p className="mr-auto text-muted-foreground">
+            已选 <span className="font-medium text-foreground tabular-nums">{chosen.size}</span> 条 · 点击作品进行选择
+          </p>
+          <Button variant="ghost" size="sm" onClick={() => setChosen(new Set())} disabled={!chosen.size}>
+            清空选择
+          </Button>
+          <Button variant="destructive" size="sm" onClick={() => setConfirmBulk(true)} disabled={!chosen.size || bulkTakedown.isPending}>
+            <Trash2 /> 删除所选{chosen.size ? `（${chosen.size}）` : ''}
+          </Button>
+        </div>
+      )}
 
       {list.isLoading ? (
         <div className="flex flex-1 items-center justify-center">
@@ -121,26 +188,44 @@ export default function GalleryPage() {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {items.map((c) => (
-              <button
-                key={c.id}
-                onClick={() => select(c.id)}
-                className="group overflow-hidden rounded-xl border bg-card text-left transition-shadow hover:shadow-md"
-              >
-                <div className="relative aspect-square bg-muted/40">
-                  <img src={c.images[0].thumbnail_url} alt="生成结果" loading="lazy" className="size-full object-cover" />
-                  {c.source && (
-                    <img
-                      src={c.source.thumbnail_url}
-                      alt="原图"
-                      loading="lazy"
-                      className="absolute bottom-2 left-2 size-14 rounded-lg border-2 border-white object-cover shadow"
-                    />
+            {items.map((c) => {
+              const selected = chosen.has(c.id)
+              return (
+                <button
+                  key={c.id}
+                  onClick={() => (picking ? pick(c.id) : select(c.id))}
+                  aria-pressed={picking ? selected : undefined}
+                  className={cn(
+                    'group overflow-hidden rounded-xl border bg-card text-left transition-shadow hover:shadow-md',
+                    picking && 'relative',
+                    picking && selected && 'ring-2 ring-brand',
                   )}
-                </div>
-                <p className="line-clamp-2 min-h-10 p-3 text-sm">{c.prompt}</p>
-              </button>
-            ))}
+                >
+                  <div className="relative aspect-square bg-muted/40">
+                    <img src={c.images[0].thumbnail_url} alt="生成结果" loading="lazy" className="size-full object-cover" />
+                    {c.source && (
+                      <img
+                        src={c.source.thumbnail_url}
+                        alt="原图"
+                        loading="lazy"
+                        className="absolute bottom-2 left-2 size-14 rounded-lg border-2 border-white object-cover shadow"
+                      />
+                    )}
+                    {picking && (
+                      <span
+                        className={cn(
+                          'absolute top-2 right-2 flex size-6 items-center justify-center rounded-full border text-white',
+                          selected ? 'border-brand bg-brand' : 'border-white/80 bg-black/30',
+                        )}
+                      >
+                        {selected ? <Check className="size-4" /> : null}
+                      </span>
+                    )}
+                  </div>
+                  <p className="line-clamp-2 min-h-10 p-3 text-sm">{c.prompt}</p>
+                </button>
+              )
+            })}
           </div>
           {list.hasNextPage && (
             <Button variant="outline" className="mx-auto" disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>
@@ -163,6 +248,26 @@ export default function GalleryPage() {
         onOpenChange={(o) => !o && setRemoving(null)}
         onConfirm={() => removing && takedown.mutate(removing)}
       />
+      <AlertDialog open={confirmBulk} onOpenChange={(o) => !o && !bulkTakedown.isPending && setConfirmBulk(false)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>删除选中的 {chosen.size} 条公开作品？</AlertDialogTitle>
+            <AlertDialogDescription>
+              将同时删除这些作品的生成图片文件；如果输入图片没有被其他记录使用，也会一并删除。此操作无法撤销。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={bulkTakedown.isPending}>取消</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={bulkTakedown.isPending}
+              onClick={() => bulkTakedown.mutate([...chosen])}
+            >
+              {bulkTakedown.isPending ? '删除中…' : '删除'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
