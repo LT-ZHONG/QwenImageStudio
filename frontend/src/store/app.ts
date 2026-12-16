@@ -18,7 +18,7 @@ interface Draft {
   cfg: number
   denoise: number
   resolution: number
-  /** text-to-image only: the picture shape, e.g. "2:3" */
+  /** text-to-image only: the picture shape, e.g. "9:16" */
   aspectRatio: string
 }
 
@@ -81,7 +81,7 @@ export const useApp = create<AppState>()(
       cfg: 1,
       denoise: 1,
       resolution: 1024,
-      aspectRatio: '2:3',
+      aspectRatio: '9:16',
 
       setDraft: (patch) => set(patch),
       setTheme: (theme) => set({ theme }),
@@ -119,6 +119,13 @@ export const useApp = create<AppState>()(
             : { seedMode: g.generation_params.seed_mode }),
         })),
     }),
-    { name: 'qwen-image-studio', version: 1, partialize: (s) => ({ ...s, feedbackRequest: null }) },
+    {
+      name: 'qwen-image-studio',
+      version: 2,
+      // v1 visitors were all seeded by the old 2:3 default; move them to the new one.
+      migrate: (state: unknown, version: number) =>
+        version < 2 ? { ...(state as AppState), aspectRatio: '9:16' } : (state as AppState),
+      partialize: (s) => ({ ...s, feedbackRequest: null }),
+    },
   ),
 )

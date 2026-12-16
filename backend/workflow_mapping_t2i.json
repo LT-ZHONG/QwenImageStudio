@@ -29,6 +29,6 @@
     "16:9": "16:9 (Widescreen)",
     "21:9": "21:9 (Ultrawide)"
   },
-  "default_aspect_ratio": "2:3",
+  "default_aspect_ratio": "9:16",
   "filename_prefix": {"node": "save_image", "input": "filename_prefix", "prefix": "QwenStudio"}
 }

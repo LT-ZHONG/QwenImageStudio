@@ -333,7 +333,7 @@ async def test_text_to_image_defaults_and_validation(ctx):
     c, app = ctx
     r = await c.post("/generations", json={"prompt": "x"})
     assert r.status_code == 202
-    assert r.json()["generation_params"]["aspect_ratio"] == "2:3"
+    assert r.json()["generation_params"]["aspect_ratio"] == "9:16"
     assert (await c.post("/generations", json={"prompt": "x", "aspect_ratio": "5:7"})).status_code == 422
     up = await upload(c)
     assert (await c.post("/generations", json={"prompt": "x", "source_upload_id": up["id"]})).status_code == 422
@@ -341,7 +341,7 @@ async def test_text_to_image_defaults_and_validation(ctx):
     r = await c.post("/generations", json={"upload_id": up["id"], "prompt": "x", "aspect_ratio": "1:1"})
     assert r.json()["generation_params"]["aspect_ratio"] is None
     r = await c.get("/models")
-    assert "16:9" in r.json()["aspect_ratios"] and r.json()["default_aspect_ratio"] == "2:3"
+    assert "16:9" in r.json()["aspect_ratios"] and r.json()["default_aspect_ratio"] == "9:16"
 
 
 async def test_text_to_image_history_retry_and_delete(ctx):
