@@ -81,14 +81,6 @@ export function PromptEditor({ disabled, canBrowseHistory = true }: { disabled?:
         />
       </PromptResizer>
       <div className="flex items-center justify-between text-xs text-muted-foreground">
-        {/* a reliable touch-sized way back: double-click does not fire on phones (and would zoom instead) */}
-        {fixed ? (
-          <Button size="xs" variant="ghost" className="h-6 px-1.5" onClick={() => setPromptHeight(null)}>
-            恢复默认高度
-          </Button>
-        ) : (
-          <span />
-        )}
         <span className="tabular-nums">
           {prompt.length} / {MAX_LEN}
         </span>
