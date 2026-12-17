@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Copy, Download, GlobeLock, Share2, Trash2, Wand2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ChevronLeft, ChevronRight, Copy, Download, GlobeLock, Share2, Trash2, Wand2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { CompareSlider } from '@/components/create/CompareSlider'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -22,6 +22,8 @@ export function PublicDetail({
   onUse,
   onUnpublish,
   onRemove,
+  onPrev,
+  onNext,
 }: {
   item: PublicGeneration | null
   onClose: () => void
@@ -30,12 +32,34 @@ export function PublicDetail({
   onUnpublish?: (c: PublicGeneration) => void
   /** admins only: delete the case and its files (moderation) */
   onRemove?: (c: PublicGeneration) => void
+  /** neighbours in the list; undefined = there is none in that direction (the arrow is hidden) */
+  onPrev?: () => void
+  onNext?: () => void
 }) {
   const [picked, setView] = useState<View>('compare')
   const source = item?.source ?? null
   const view: View = source ? picked : 'result' // text-to-image works have no original to compare with
   const result = item?.images[0]
   const p = item?.generation_params
+
+  // ← / → browse the list. Typing in a field must keep its own arrow keys, and so must modifier shortcuts.
+  useEffect(() => {
+    if (!item) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
+      if (e.key === 'ArrowLeft' && onPrev) {
+        e.preventDefault()
+        onPrev()
+      } else if (e.key === 'ArrowRight' && onNext) {
+        e.preventDefault()
+        onNext()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [item, onPrev, onNext])
 
   const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toast.success('已复制'))
   const share = async () => {
@@ -49,7 +73,29 @@ export function PublicDetail({
         <DialogDescription className="sr-only">原图、生成结果、提示词与参数</DialogDescription>
         {item && result && p && (
           <div className="grid max-h-[92dvh] min-h-0 overflow-y-auto md:grid-cols-[1.3fr_1fr]">
-            <div className="space-y-3 bg-muted/30 p-4">
+            <div className="relative space-y-3 bg-muted/30 p-4">
+              {onPrev && (
+                <button
+                  type="button"
+                  onClick={onPrev}
+                  aria-label="上一个作品"
+                  title="上一个作品（←）"
+                  className="absolute top-1/2 left-2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border bg-background/85 shadow-sm backdrop-blur hover:bg-background focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none"
+                >
+                  <ChevronLeft className="size-5" />
+                </button>
+              )}
+              {onNext && (
+                <button
+                  type="button"
+                  onClick={onNext}
+                  aria-label="下一个作品"
+                  title="下一个作品（→）"
+                  className="absolute top-1/2 right-2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border bg-background/85 shadow-sm backdrop-blur hover:bg-background focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none"
+                >
+                  <ChevronRight className="size-5" />
+                </button>
+              )}
               {source && (
               <div className="inline-flex rounded-lg border bg-background p-0.5 text-sm">
                 {VIEWS.map(([v, label]) => (

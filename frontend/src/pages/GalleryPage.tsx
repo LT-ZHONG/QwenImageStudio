@@ -35,11 +35,11 @@ export default function GalleryPage() {
   const [params, setParams] = useSearchParams()
   const selectedId = params.get('id')
   /** The selected work lives in the URL (?id=…), so a link can open it directly. */
-  const select = (id: string | null) => {
+  const select = (id: string | null, opts?: { replace?: boolean }) => {
     const next = new URLSearchParams(params)
     if (id) next.set('id', id)
     else next.delete('id')
-    setParams(next, { replace: !id })
+    setParams(next, { replace: opts?.replace ?? !id })
   }
 
   const list = useInfiniteQuery({
@@ -58,6 +58,26 @@ export default function GalleryPage() {
     retry: false,
   })
   const selected = listed ?? detail.data ?? null
+
+  // ← / → in the detail dialog walk the list. At the end of what is loaded, "next" fetches the next page first.
+  const at = listed ? items.indexOf(listed) : -1
+  const prevItem = at > 0 ? items[at - 1] : null
+  const nextItem = at >= 0 && at < items.length - 1 ? items[at + 1] : null
+  const [advancing, setAdvancing] = useState(false)
+  const canLoadMore = at === items.length - 1 && !!list.hasNextPage
+  const goNext = async () => {
+    if (nextItem) return select(nextItem.id, { replace: true }) // browsing neighbours must not pile up history entries
+    if (!canLoadMore || advancing) return
+    setAdvancing(true)
+    try {
+      const r = await list.fetchNextPage()
+      const all = r.data?.pages.flatMap((p) => p.items) ?? []
+      const following = all[all.findIndex((c) => c.id === selectedId) + 1]
+      if (following) select(following.id, { replace: true })
+    } finally {
+      setAdvancing(false)
+    }
+  }
   const gone = !!selectedId && detail.isError
   useEffect(() => {
     if (!gone) return
@@ -241,6 +261,8 @@ export default function GalleryPage() {
         onUse={use}
         onUnpublish={isAdmin && !unpublish.isPending ? (c) => unpublish.mutate(c) : undefined}
         onRemove={isAdmin ? (c) => setRemoving(c) : undefined}
+        onPrev={prevItem ? () => select(prevItem.id, { replace: true }) : undefined}
+        onNext={nextItem || canLoadMore ? () => void goNext() : undefined}
       />
       <DeleteConfirm
         open={!!removing}

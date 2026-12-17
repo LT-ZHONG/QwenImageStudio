@@ -34,45 +34,48 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-8 p-6">
-      <h1 className="text-xl font-semibold">设置</h1>
+    // on large screens <main> is overflow-hidden, so each page scrolls itself (as Gallery / History do)
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto max-w-2xl space-y-8 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <h1 className="text-xl font-semibold">设置</h1>
 
-      {isAdmin && (
+        {isAdmin && (
+          <section className="space-y-3">
+            <h2 className="font-medium">访问统计</h2>
+            <AnalyticsPanel />
+          </section>
+        )}
+
+        {isAdmin && (
+          <section className="space-y-3">
+            <h2 className="font-medium">用户反馈</h2>
+            <FeedbackPanel />
+          </section>
+        )}
+
         <section className="space-y-3">
-          <h2 className="font-medium">访问统计</h2>
-          <AnalyticsPanel />
+          <h2 className="font-medium">默认主题</h2>
+          <div className="inline-flex rounded-lg border p-0.5">
+            {THEMES.map((t) => (
+              <button
+                key={t.value}
+                onClick={() => changeTheme(t.value)}
+                className={cn(
+                  'rounded-md px-4 py-1.5 text-sm',
+                  theme === t.value ? BRAND_FILL : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
         </section>
-      )}
 
-      {isAdmin && (
         <section className="space-y-3">
-          <h2 className="font-medium">用户反馈</h2>
-          <FeedbackPanel />
+          <h2 className="font-medium">修改密码</h2>
+          <ChangePassword />
         </section>
-      )}
-
-      <section className="space-y-3">
-        <h2 className="font-medium">默认主题</h2>
-        <div className="inline-flex rounded-lg border p-0.5">
-          {THEMES.map((t) => (
-            <button
-              key={t.value}
-              onClick={() => changeTheme(t.value)}
-              className={cn(
-                'rounded-md px-4 py-1.5 text-sm',
-                theme === t.value ? BRAND_FILL : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="font-medium">修改密码</h2>
-        <ChangePassword />
-      </section>
+      </div>
     </div>
   )
 }
