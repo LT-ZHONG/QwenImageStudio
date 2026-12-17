@@ -134,6 +134,11 @@ def robots_txt(base: str) -> str:
         [
             "User-agent: *",
             "Allow: /",
+            # Share previews point og:image at these files. Twitterbot, facebookexternalhit & co. obey robots.txt,
+            # so without these lines the image is refused and the card shows no picture. Allow wins over the
+            # shorter Disallow below because the longer (more specific) rule takes precedence.
+            "Allow: /api/v1/assets/*/file",
+            "Allow: /api/v1/assets/*/thumbnail",
             "Disallow: /api/",
             "Disallow: /login",
             "Disallow: /register",

@@ -95,6 +95,10 @@ async def test_robots_and_sitemap(site):
 
     robots = (await c.get("/robots.txt")).text
     assert "Disallow: /api/" in robots and "Sitemap: https://studio.test/sitemap.xml" in robots
+    # share-preview images live under /api/: crawlers that obey robots.txt (Twitterbot, Facebook) must reach them,
+    # otherwise the card has no picture. The longer Allow rules outrank the blanket Disallow.
+    assert "Allow: /api/v1/assets/*/file" in robots and "Allow: /api/v1/assets/*/thumbnail" in robots
+    assert robots.index("Allow: /api/v1/assets/*/file") < robots.index("Disallow: /api/")
     xml = (await c.get("/sitemap.xml")).text
     assert "<loc>https://studio.test/</loc>" in xml and "<loc>https://studio.test/gallery</loc>" in xml
     assert f"https://studio.test/gallery?id={task['id']}" in xml
