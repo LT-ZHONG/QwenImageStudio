@@ -1,8 +1,7 @@
-import type { ReactNode } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, BadgeCheck, Clock, Download, Globe, ImageUp, Info, Lock, Share2, ShieldAlert, Sparkles, SquareSplitHorizontal, UserCheck, Wand2, type LucideIcon } from 'lucide-react'
+import { ArrowRight, BadgeCheck, ChevronDown, Clock, Download, Globe, ImageUp, Info, Lock, Share2, ShieldAlert, Sparkles, SquareSplitHorizontal, UserCheck, Wand2, type LucideIcon } from 'lucide-react'
 import { useMe } from '@/hooks/useAuth'
 import { api, type PublicGeneration } from '@/lib/api'
 import { track } from '@/lib/analytics'
@@ -120,67 +119,28 @@ function SceneGroup({
   )
 }
 
-function SectionHeader({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-      <div>
-        <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h2>
-        {hint && <p className="mt-1.5 text-sm text-muted-foreground">{hint}</p>}
-      </div>
-      {action}
-    </div>
-  )
-}
+/** Natural aspect ratio for the masonry, clamped so a 9:16 image does not tower over its column. */
+const clampRatio = (r: number) => Math.min(1.6, Math.max(0.62, Number.isFinite(r) && r > 0 ? r : 1))
 
 /**
- * A public work as an image-filled tile. The parent decides the size (aspect-ratio or grid spans),
- * because the content is absolutely positioned and has no height of its own.
+ * One public work in the masonry. The image keeps its own aspect ratio (no forced square crop) and the
+ * whole card is the link to the detail page; the prompt lives in the alt text for screen readers.
  */
-function WorkTile({
-  c,
-  onShare,
-  large = false,
-  className,
-}: {
-  c: PublicGeneration
-  onShare: (c: PublicGeneration) => void
-  large?: boolean
-  className?: string
-}) {
+function GalleryCard({ c, onShare }: { c: PublicGeneration; onShare: (c: PublicGeneration) => void }) {
+  const img = c.images[0]
   return (
-    <div
-      className={cn(
-        'group relative overflow-hidden rounded-3xl border bg-muted transition-all duration-300 hover:border-brand/50 hover:shadow-xl hover:shadow-brand/10 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-brand/40 motion-safe:hover:-translate-y-0.5',
-        className,
-      )}
-    >
-      <Link to={`/gallery?id=${encodeURIComponent(c.id)}`} className="absolute inset-0 block outline-none">
+    <div className="group relative overflow-hidden rounded-2xl border bg-muted transition-all duration-300 hover:border-brand/50 hover:shadow-lg hover:shadow-brand/10 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-brand/40 motion-safe:hover:-translate-y-0.5">
+      <Link
+        to={`/gallery?id=${encodeURIComponent(c.id)}`}
+        className="block outline-none"
+        style={{ aspectRatio: clampRatio(img.width / img.height) }}
+      >
         <img
-          src={c.images[0].thumbnail_url}
-          alt="生成结果"
+          src={img.thumbnail_url}
+          alt={c.prompt || '公开作品'}
           loading="lazy"
           className="size-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
         />
-        {/* bottom scrim keeps the white prompt text legible on any result */}
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/80 via-black/35 to-transparent" />
-        <span
-          aria-hidden
-          className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-xs font-medium text-indigo-700 shadow-sm backdrop-blur-sm"
-        >
-          <Sparkles className="size-3" />
-          生成结果
-        </span>
-        <div className="absolute inset-x-3 bottom-3 flex items-end gap-3">
-          {c.source && (
-            <div className={cn('relative shrink-0 overflow-hidden rounded-xl border-2 border-white shadow-lg', large ? 'size-20' : 'size-12')}>
-              <img src={c.source.thumbnail_url} alt="原图" loading="lazy" className="size-full object-cover" />
-              <span aria-hidden className="absolute inset-x-0 bottom-0 bg-black/60 text-center text-xs leading-4 text-white">
-                原图
-              </span>
-            </div>
-          )}
-          <p className={cn('line-clamp-2 min-w-0 text-left leading-snug text-white', large ? 'text-base' : 'text-xs')}>{c.prompt}</p>
-        </div>
       </Link>
       <button
         type="button"
@@ -195,13 +155,26 @@ function WorkTile({
   )
 }
 
+/** Placeholder tiles while the showcase loads; varied ratios so the reserved height resembles the real masonry. */
+const SKELETON_RATIOS = [0.72, 1.4, 1, 0.82, 1.5, 0.76, 1.2, 0.92]
+
+function GallerySkeleton() {
+  return (
+    <div aria-hidden className="w-full columns-2 gap-4 @4xl:columns-4">
+      {SKELETON_RATIOS.map((r, i) => (
+        <div key={i} className="mb-4 break-inside-avoid rounded-2xl bg-muted motion-safe:animate-pulse" style={{ aspectRatio: r }} />
+      ))}
+    </div>
+  )
+}
+
 /** Landing page for visitors; signed-in users go straight to the creation page. */
 export default function HomePage() {
   const { data: me } = useMe()
   const navigate = useNavigate()
   const showcase = useQuery({
     queryKey: ['public', 'home'],
-    queryFn: () => api.listPublic({ limit: 5 }),
+    queryFn: () => api.listPublic({ limit: 8 }),
     enabled: !me,
   })
   const share = async (c: PublicGeneration) => {
@@ -214,9 +187,8 @@ export default function HomePage() {
   }
   if (me) return <Navigate to="/create" replace />
 
-  const gallery = (showcase.data?.items ?? []).slice(0, 5)
-  // one large tile + four small ones fill a 4x2 block exactly; with fewer works fall back to a plain grid
-  const bento = gallery.length >= 5
+  const gallery = (showcase.data?.items ?? []).slice(0, 8)
+  const showGallery = showcase.isPending || gallery.length > 0
 
   return (
     <div className="@container h-full overflow-y-auto bg-muted/50 dark:bg-transparent">
@@ -303,34 +275,42 @@ export default function HomePage() {
             </div>
           </section>
 
-          {gallery.length > 0 && (
-            <section className="col-span-full mt-6 flex flex-col gap-5">
-              <SectionHeader
-                title="作品展示"
-                action={
-                  <Link
-                    to="/gallery"
-                    className="group inline-flex items-center gap-1.5 rounded-full border bg-card px-5 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:border-brand/50 hover:text-brand focus-visible:ring-4 focus-visible:ring-brand/40 focus-visible:outline-none"
-                  >
-                    查看全部作品
-                    <ArrowRight aria-hidden className="size-4 transition-transform duration-300 group-hover:translate-x-1" />
-                  </Link>
-                }
-              />
-              <div className="grid grid-cols-2 gap-4 @4xl:grid-cols-4">
-                {gallery.map((c, i) => {
-                  const big = bento && i === 0
-                  return (
-                    <WorkTile
-                      key={c.id}
-                      c={c}
-                      onShare={share}
-                      large={big}
-                      className={cn('aspect-square', big && 'col-span-2 @4xl:row-span-2 @4xl:aspect-auto')}
-                    />
-                  )
-                })}
+          {showGallery && (
+            <section className="col-span-full mt-10 flex flex-col items-center gap-7 text-center">
+              <div className="flex flex-col items-center gap-3">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-brand/30 bg-brand/10 px-3 py-1 text-xs font-medium text-brand">
+                  <Sparkles aria-hidden className="size-3.5" />
+                  公开作品
+                </span>
+                <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                  <span className="bg-gradient-to-r from-brand-from via-brand-via to-brand-to bg-clip-text text-transparent dark:from-violet-400 dark:via-indigo-400 dark:to-sky-400">
+                    看看大家都在创作什么
+                  </span>
+                </h2>
+                <p className="max-w-md text-pretty text-sm text-muted-foreground sm:text-base">
+                  点击图片查看详情与提示词，获取创作灵感。
+                </p>
               </div>
+
+              {showcase.isPending ? (
+                <GallerySkeleton />
+              ) : (
+                <div className="w-full columns-2 gap-4 @4xl:columns-4">
+                  {gallery.map((c) => (
+                    <div key={c.id} className="mb-4 break-inside-avoid">
+                      <GalleryCard c={c} onShare={share} />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <Link
+                to="/gallery"
+                className="group inline-flex items-center gap-1.5 rounded-full border bg-card px-6 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:border-brand/50 hover:text-brand focus-visible:ring-4 focus-visible:ring-brand/40 focus-visible:outline-none"
+              >
+                查看更多作品
+                <ChevronDown aria-hidden className="size-4 transition-transform duration-300 group-hover:translate-y-0.5" />
+              </Link>
             </section>
           )}
 
