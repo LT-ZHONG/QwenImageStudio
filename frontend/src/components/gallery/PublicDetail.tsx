@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { ChevronLeft, ChevronRight, Copy, Download, GlobeLock, Share2, Trash2, Wand2 } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Copy, Download, GlobeLock, Share2, Trash2, Wand2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { CompareSlider } from '@/components/create/CompareSlider'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import type { PublicGeneration } from '@/lib/api'
 import { formatTime } from '@/lib/format'
@@ -126,15 +127,25 @@ export function PublicDetail({
             </div>
 
             <div className="space-y-4 p-4 pt-12 text-sm">
-              <div>
+              {/* key resets the open state when browsing to the next / previous work */}
+              <Collapsible key={item.id}>
                 <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
-                  提示词
-                  <button className="inline-flex items-center gap-1 hover:text-foreground" onClick={() => copy(item.prompt)}>
-                    <Copy className="size-3" /> 复制
-                  </button>
+                  <span>提示词</span>
+                  <div className="flex items-center gap-2">
+                    <CollapsibleTrigger className="group inline-flex items-center gap-1 rounded px-1 py-0.5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none">
+                      <span className="group-data-[panel-open]:hidden">展开提示词</span>
+                      <span className="hidden group-data-[panel-open]:inline">收起提示词</span>
+                      <ChevronDown aria-hidden className="size-3.5 transition-transform group-data-[panel-open]:rotate-180" />
+                    </CollapsibleTrigger>
+                    <button type="button" className="inline-flex items-center gap-1 hover:text-foreground" onClick={() => copy(item.prompt)}>
+                      <Copy aria-hidden className="size-3" /> 复制
+                    </button>
+                  </div>
                 </div>
-                <p className="whitespace-pre-wrap">{item.prompt}</p>
-              </div>
+                <CollapsibleContent>
+                  <p className="rounded-lg border bg-muted/30 p-2.5 whitespace-pre-wrap">{item.prompt}</p>
+                </CollapsibleContent>
+              </Collapsible>
               {item.negative_prompt && (
                 <div>
                   <div className="mb-1 text-xs text-muted-foreground">负面提示词</div>
