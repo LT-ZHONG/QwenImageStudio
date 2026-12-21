@@ -53,7 +53,7 @@ function IconTile({ icon: Icon, className }: { icon: LucideIcon; className?: str
 }
 
 const TEXT_SCENES = SCENES.filter((sc) => sc.needsImage === false)
-const EDIT_SCENES = SCENES.filter((sc) => sc.needsImage !== false)
+const IMAGE_SCENES = SCENES.filter((sc) => sc.needsImage !== false)
 
 /** Quiet icon chip for secondary lists; the gradient chip (IconTile) is kept for the feature cards. */
 function SoftIcon({ icon: Icon, className }: { icon: LucideIcon; className?: string }) {
@@ -64,22 +64,19 @@ function SoftIcon({ icon: Icon, className }: { icon: LucideIcon; className?: str
   )
 }
 
-function SceneCard({ sc, featured, onPick }: { sc: Scene; featured?: boolean; onPick: (sc: Scene) => void }) {
+function SceneCard({ sc, onPick }: { sc: Scene; onPick: (sc: Scene) => void }) {
   const Icon = SCENE_ICONS[sc.key]
   return (
     <button
       type="button"
       onClick={() => onPick(sc)}
-      className={cn(
-        'group relative flex h-full min-h-11 w-full cursor-pointer rounded-2xl border p-4 text-left transition-colors duration-200 outline-none hover:border-brand/50 hover:bg-brand/5 focus-visible:border-brand focus-visible:ring-4 focus-visible:ring-brand/40',
-        featured ? 'items-start gap-4 border-brand/30 bg-brand/[0.04] p-5' : 'flex-col gap-3 bg-background/60',
-      )}
+      className="group relative flex h-full min-h-11 w-full cursor-pointer items-start gap-4 rounded-2xl border border-brand/30 bg-brand/[0.04] p-5 text-left transition-colors duration-200 outline-none hover:border-brand/50 hover:bg-brand/5 focus-visible:border-brand focus-visible:ring-4 focus-visible:ring-brand/40"
     >
-      <SoftIcon icon={Icon} className={featured ? 'size-12' : 'size-10'} />
+      <SoftIcon icon={Icon} className="size-12" />
       <span className="min-w-0 flex-1 pr-6">
         <span className="block font-semibold">{sc.label}</span>
         <span className="mt-0.5 block text-xs text-muted-foreground">{sc.hint}</span>
-        {featured && <span className="mt-2 line-clamp-2 block text-xs leading-relaxed text-muted-foreground">{sc.prompt}</span>}
+        <span className="mt-2 line-clamp-2 block text-xs leading-relaxed text-muted-foreground">{sc.prompt}</span>
       </span>
       <ArrowRight
         aria-hidden
@@ -89,17 +86,57 @@ function SceneCard({ sc, featured, onPick }: { sc: Scene; featured?: boolean; on
   )
 }
 
+/** Image-led card for the editing starter: shows the example picture and fills a ready-made prompt pair. */
+function ImageSceneCard({ sc, onPick }: { sc: Scene; onPick: (sc: Scene) => void }) {
+  const Icon = SCENE_ICONS[sc.key]
+  return (
+    <button
+      type="button"
+      onClick={() => onPick(sc)}
+      className="group grid w-full cursor-pointer overflow-hidden rounded-2xl border border-brand/30 bg-brand/[0.04] text-left transition-all duration-200 outline-none hover:border-brand/60 hover:shadow-lg hover:shadow-brand/10 focus-visible:border-brand focus-visible:ring-4 focus-visible:ring-brand/40 @2xl:grid-cols-2 motion-safe:hover:-translate-y-0.5"
+    >
+      <span className="relative block aspect-[3/2] overflow-hidden bg-muted">
+        {sc.image ? (
+          <img
+            src={sc.image}
+            alt={sc.imageAlt ?? ''}
+            width={1000}
+            height={666}
+            loading="lazy"
+            className="absolute inset-0 size-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
+          />
+        ) : (
+          <span className="flex size-full items-center justify-center text-brand">
+            <Icon aria-hidden className="size-12" />
+          </span>
+        )}
+        <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
+          <Icon aria-hidden className="size-3.5" />
+          编辑已有图片 · 需上传自拍
+        </span>
+      </span>
+      <span className="flex flex-col justify-center gap-2 p-5 sm:p-6">
+        <span className="text-xl font-semibold">{sc.label}</span>
+        <span className="text-sm leading-relaxed text-muted-foreground">{sc.hint}</span>
+        <span className="mt-1 text-xs text-muted-foreground">自动填入正面与负面提示词</span>
+        <span className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-full bg-gradient-to-r from-brand-from via-brand-via to-brand-to px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-brand/30 ring-1 ring-white/20">
+          用这个场景创作
+          <ArrowRight aria-hidden className="size-4 transition-transform duration-300 group-hover:translate-x-1" />
+        </span>
+      </span>
+    </button>
+  )
+}
+
 function SceneGroup({
   title,
   badge,
   scenes,
-  featured,
   onPick,
 }: {
   title: string
   badge: string
   scenes: Scene[]
-  featured?: boolean
   onPick: (sc: Scene) => void
 }) {
   return (
@@ -108,10 +145,10 @@ function SceneGroup({
         {title}
         <span className="rounded-full bg-brand/10 px-2 py-0.5 text-xs font-medium text-brand">{badge}</span>
       </h3>
-      <ul className={cn('mt-3 grid gap-3', featured ? '@2xl:grid-cols-2' : 'grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-5')}>
+      <ul className="mt-3 grid gap-3 @2xl:grid-cols-2">
         {scenes.map((sc) => (
           <li key={sc.key}>
-            <SceneCard sc={sc} featured={featured} onPick={onPick} />
+            <SceneCard sc={sc} onPick={onPick} />
           </li>
         ))}
       </ul>
@@ -268,10 +305,12 @@ export default function HomePage() {
 
           <section className={cn(TILE, 'col-span-full mt-6')}>
             <h2 className="text-xl font-bold tracking-tight">适用场景</h2>
-            <p className="mt-1.5 text-sm text-muted-foreground">选择一个场景，自动填入提示词模板</p>
-            <div className="mt-6 space-y-7">
-              <SceneGroup title="文字直接生成" badge="无需上传图片" scenes={TEXT_SCENES} onPick={pickScene} featured />
-              <SceneGroup title="编辑已有图片" badge="需上传图片" scenes={EDIT_SCENES} onPick={pickScene} />
+            <p className="mt-1.5 text-sm text-muted-foreground">选择一个场景，自动填入提示词</p>
+            <div className="mt-6 space-y-6">
+              {IMAGE_SCENES.map((sc) => (
+                <ImageSceneCard key={sc.key} sc={sc} onPick={pickScene} />
+              ))}
+              <SceneGroup title="文字直接生成" badge="无需上传图片" scenes={TEXT_SCENES} onPick={pickScene} />
             </div>
           </section>
 

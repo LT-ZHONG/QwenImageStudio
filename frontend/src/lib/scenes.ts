@@ -1,4 +1,4 @@
-import { Brush, Camera, Image as ImageIcon, Package, Palette, PenLine, Share2, type LucideIcon } from 'lucide-react'
+import { Brush, Camera, ScanFace, type LucideIcon } from 'lucide-react'
 import { useApp } from '@/store/app'
 
 /** Starter prompts for the home page's "适用场景" entries; "……" marks the part the user is expected to fill in. */
@@ -7,32 +7,34 @@ export interface Scene {
   label: string
   hint: string
   prompt: string
+  /** applied together with `prompt`; cleared when a scene has none */
+  negativePrompt?: string
+  /** illustration shown on the home page card, relative to the site root */
+  image?: string
+  imageAlt?: string
   /** false = a text-to-image starter: it needs no input picture */
   needsImage?: boolean
 }
 
 /**
- * Put a scene's template into the creation form and say what to do next (the toast text).
+ * Put a scene's prompt into the creation form and say what to do next (the toast text).
  * A text-to-image scene detaches any picture that is still selected, otherwise it would run as an edit.
  */
 export function applyScene(sc: Scene): string {
   const st = useApp.getState()
-  st.setDraft({ prompt: sc.prompt })
+  st.setDraft({ prompt: sc.prompt, negativePrompt: sc.negativePrompt ?? '' })
+  const fill = sc.prompt.includes('……') ? '，请补全“……”' : ''
   if (sc.needsImage === false) {
     st.setUploadId(null)
-    return `已填入「${sc.label}」提示词模板，请补全“……”，无需上传图片`
+    return `已填入「${sc.label}」提示词模板${fill}，无需上传图片`
   }
-  return `已填入「${sc.label}」提示词模板，请上传图片并补全“……”`
+  return `已填入「${sc.label}」提示词${fill}，请上传图片`
 }
 
 export const SCENE_ICONS: Record<string, LucideIcon> = {
   't2i-art': Brush,
   't2i-photo': Camera,
-  edit: ImageIcon,
-  blog: PenLine,
-  social: Share2,
-  concept: Palette,
-  mockup: Package,
+  'studio-portrait': ScanFace,
 }
 
 export const SCENES: Scene[] = [
@@ -51,33 +53,17 @@ export const SCENES: Scene[] = [
     needsImage: false,
   },
   {
-    key: 'edit',
-    label: '图片编辑',
-    hint: '修改局部内容',
-    prompt: '把画面中的……修改为……，保持其余内容、构图、光照和整体风格不变。',
-  },
-  {
-    key: 'blog',
-    label: '博客配图',
-    hint: '统一风格生成文章配图',
-    prompt: '将这张图片调整为适合博客文章头图的风格：色调清爽统一、主体突出、留出适合放标题的空白区域，主题是……。',
-  },
-  {
-    key: 'social',
-    label: '社交帖子',
-    hint: '更吸睛的社交平台配图',
-    prompt: '将这张图片优化为适合社交媒体发布的风格：色彩明亮、对比鲜明、主体醒目，氛围是……，保持主体不变。',
-  },
-  {
-    key: 'concept',
-    label: '概念艺术',
-    hint: '转成概念设定风格的草图',
-    prompt: '将这张图片转换为概念艺术风格：富有想象力的场景设定、戏剧化的光影和丰富的细节，主题是……，保留原有构图。',
-  },
-  {
-    key: 'mockup',
-    label: '产品模型',
-    hint: '把产品放进真实场景',
-    prompt: '把图中的产品放进……场景中，作为产品展示图：自然的光照和阴影、真实的材质质感，保持产品外观、颜色和比例不变。',
+    key: 'studio-portrait',
+    label: '自拍转棚拍肖像',
+    hint: '将自拍照转化为专业摄影棚质感的肖像照，保留本人五官与肤色',
+    image: '/scenes/studio-portrait.webp',
+    imageAlt: '同一人的自拍照与生成的摄影棚肖像对比',
+    prompt: `Using the uploaded image as an identity reference, generate a professional studio portrait of the exact same person. Strictly preserve the person's facial structure, skin tone, and authentic identity without any unrealistic beautification.
+Outfit & Styling: Dress the person in a tailored, high-quality dark suit jacket over a crisp white shirt, with a modern and professional look.
+Background: Place the subject against a seamless, solid dark grey studio backdrop with no textures or distractions.
+Lighting: Apply a professional studio lighting setup, featuring a soft main light from the front-left and a subtle rim light to separate the subject from the background. Ensure balanced shadows and natural skin highlights.
+Composition & Quality: Chest-up composition, centered subject, sharp focus on the eyes. Professional editorial photography, 8k resolution, photorealistic texture, retaining natural skin pores and detailed hair strands, shot on 85mm lens.`,
+    negativePrompt:
+      'cartoon, illustration, 3d render, plastic skin, over-smoothed, airbrushed, distorted facial features, different person, messy background, harsh shadows, over-saturated, text, watermark',
   },
 ]
