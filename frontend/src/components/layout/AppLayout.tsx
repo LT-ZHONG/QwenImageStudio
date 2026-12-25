@@ -16,6 +16,7 @@ const HOME = { to: '/', label: '首页', icon: Home }
 const CREATE = { to: '/create', label: '图片创作', icon: Wand2 }
 const GUEST_NAV = [HOME, CREATE, GALLERY]
 const PRIVATE_NAV = [
+  HOME,
   CREATE,
   { to: '/history', label: '创作历史', icon: History },
   GALLERY,

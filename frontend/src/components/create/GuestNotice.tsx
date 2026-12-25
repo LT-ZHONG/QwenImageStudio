@@ -21,11 +21,11 @@ export function GuestNotice({
         <Globe className="mt-0.5 size-4 shrink-0 text-brand" />
         <span>
           未登录用户的所有作品都将成为<strong>公开作品</strong>，想保留私有记录，请先
-          <Link to="/register" state={{ from: '/' }} className="mx-1 underline">
+          <Link to="/register" state={{ from: '/create' }} className="mx-1 underline">
             注册
           </Link>
           或
-          <Link to="/login" state={{ from: '/' }} className="mx-1 underline">
+          <Link to="/login" state={{ from: '/create' }} className="mx-1 underline">
             登录
           </Link>
         </span>

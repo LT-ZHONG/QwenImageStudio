@@ -28,9 +28,12 @@ describe('validateCredentials', () => {
 })
 
 describe('safeRedirect', () => {
-  it('keeps in-app paths', () => expect(safeRedirect('/history')).toBe('/history'))
-  it('refuses external / protocol-relative / auth-page targets', () => {
+  it('keeps in-app paths', () => {
+    expect(safeRedirect('/history')).toBe('/history')
+    expect(safeRedirect('/')).toBe('/') // an explicit target is honoured, even the home page
+  })
+  it('refuses external / protocol-relative / auth-page targets and falls back to the creation page', () => {
     for (const bad of ['https://evil.example', '//evil.example', 'history', '/login', '/register', undefined, 42])
-      expect(safeRedirect(bad)).toBe('/')
+      expect(safeRedirect(bad)).toBe('/create')
   })
 })

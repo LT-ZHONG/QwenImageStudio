@@ -18,9 +18,12 @@ export function validateNewPassword(oldPw: string, newPw: string, confirm: strin
   return null
 }
 
-/** Only follow in-app paths after login, never a URL someone smuggled into the query/state. */
+/**
+ * Only follow in-app paths after login, never a URL someone smuggled into the query/state.
+ * Without a usable target the user lands on the creation page (the home page is a landing page, not a workspace).
+ */
 export function safeRedirect(from: unknown): string {
   return typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && !from.startsWith('/login') && !from.startsWith('/register')
     ? from
-    : '/'
+    : '/create'
 }

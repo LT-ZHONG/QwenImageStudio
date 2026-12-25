@@ -1,4 +1,4 @@
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, BadgeCheck, ChevronDown, Clock, Download, Globe, ImageUp, Info, Lock, Share2, ShieldAlert, Sparkles, SquareSplitHorizontal, UserCheck, Wand2, type LucideIcon } from 'lucide-react'
@@ -112,13 +112,13 @@ function ImageSceneCard({ sc, onPick }: { sc: Scene; onPick: (sc: Scene) => void
         )}
         <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
           <Icon aria-hidden className="size-3.5" />
-          编辑已有图片 · 需上传自拍
+          以图修图
         </span>
       </span>
       <span className="flex flex-col justify-center gap-2 p-5 sm:p-6">
         <span className="text-xl font-semibold">{sc.label}</span>
         <span className="text-sm leading-relaxed text-muted-foreground">{sc.hint}</span>
-        <span className="mt-1 text-xs text-muted-foreground">自动填入正面与负面提示词</span>
+        <span className="mt-1 text-xs text-muted-foreground">自动填入提示词</span>
         <span className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-full bg-gradient-to-r from-brand-from via-brand-via to-brand-to px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-brand/30 ring-1 ring-white/20">
           用这个场景创作
           <ArrowRight aria-hidden className="size-4 transition-transform duration-300 group-hover:translate-x-1" />
@@ -205,14 +205,13 @@ function GallerySkeleton() {
   )
 }
 
-/** Landing page for visitors; signed-in users go straight to the creation page. */
+/** Landing page, open to everyone: signed-in users reach it from the sidebar and are not redirected away. */
 export default function HomePage() {
   const { data: me } = useMe()
   const navigate = useNavigate()
   const showcase = useQuery({
     queryKey: ['public', 'home'],
     queryFn: () => api.listPublic({ limit: 8 }),
-    enabled: !me,
   })
   const share = async (c: PublicGeneration) => {
     if ((await shareWork(c)) === 'copied') toast.success('已复制作品链接')
@@ -222,7 +221,6 @@ export default function HomePage() {
     toast.success(applyScene(sc))
     navigate('/create')
   }
-  if (me) return <Navigate to="/create" replace />
 
   const gallery = (showcase.data?.items ?? []).slice(0, 8)
   const showGallery = showcase.isPending || gallery.length > 0
@@ -236,7 +234,7 @@ export default function HomePage() {
             <div aria-hidden className="pointer-events-none absolute -right-20 -bottom-24 size-72 rounded-full bg-brand-to/20 blur-3xl" />
             <span className="relative inline-flex w-fit items-center gap-1.5 rounded-full border border-brand/30 bg-brand/10 px-3 py-1 text-xs font-medium text-brand">
               <Sparkles aria-hidden className="size-3.5" />
-              免费 · 无需注册即可使用
+              {me ? '免费使用' : '免费 · 无需注册即可使用'}
             </span>
             <h1 className="relative text-4xl font-bold tracking-tight text-balance sm:text-5xl">开始你的下一次创作</h1>
             <p className="relative max-w-prose text-pretty text-base leading-relaxed text-foreground/75 sm:text-lg sm:leading-8">
